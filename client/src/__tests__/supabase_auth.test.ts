@@ -47,8 +47,13 @@ test("profile to UI user mapping", async (t) => {
   const base = { id: "00000000-0000-0000-0000-0000000000e1", employee_id: "EMP001", full_name: "Arun Kumar", email: "arun@example.com", department: "Engineering", designation: null, manager_id: null };
 
   await t.test("maps database roles to UI roles", () => {
-    assert.strictEqual(profileToAuthUser({ ...base, role: "travel_desk" }).role, "TRAVEL_DESK");
+    assert.strictEqual(profileToAuthUser({ ...base, role: "company_admin" }).role, "COMPANY_ADMIN");
     assert.strictEqual(profileToAuthUser({ ...base, role: "employee" }).role, "EMPLOYEE");
+  });
+
+  await t.test("old Manager and Booking assistant roles open the Employee portal", () => {
+    assert.strictEqual(profileToAuthUser({ ...base, role: "approver" }).role, "EMPLOYEE");
+    assert.strictEqual(profileToAuthUser({ ...base, role: "travel_desk" }).role, "EMPLOYEE");
   });
 
   await t.test("rejects unknown roles instead of guessing", () => {

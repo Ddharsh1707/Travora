@@ -3,7 +3,7 @@ import { Copy, KeyRound, RotateCcw, Search, Trash2, UserPlus, X } from "lucide-r
 import { Link } from "wouter";
 import { toast } from "sonner";
 import {
-  DB_ROLE_LABELS, createLogin, createPerson, deletePeople, generateTempPassword, listPeople, resetAllData, resetPassword, setActive, setRole, updatePerson,
+  ASSIGNABLE_ROLES, DB_ROLE_LABELS, createLogin, createPerson, deletePeople, generateTempPassword, listPeople, resetAllData, resetPassword, setActive, setRole, updatePerson,
   type DbRole, type Person, type PersonInput, type ResetScope,
 } from "../../lib/data/expenses";
 import { useLiveRefresh } from "../../lib/data/reports";
@@ -160,7 +160,7 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
                       <td>
                         {isCeo ? (
                           <select aria-label={`Role for ${p.full_name}`} value={p.role} disabled={!p.active || me} onChange={(e) => changeRole(p, e.target.value as DbRole)} className="text-sm bg-transparent border rounded-lg px-2 py-1">
-                            {(Object.keys(DB_ROLE_LABELS) as DbRole[]).map((r) => <option key={r} value={r}>{DB_ROLE_LABELS[r]}</option>)}
+                            {ASSIGNABLE_ROLES.map((r) => <option key={r} value={r}>{DB_ROLE_LABELS[r]}</option>)}
                           </select>
                         ) : <span className="text-sm">{DB_ROLE_LABELS[p.role] ?? p.role}</span>}
                       </td>

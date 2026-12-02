@@ -11,8 +11,10 @@ import { getSupabase, supabaseUrlForDisplay } from "./supabase";
 
 const ROLE_MAP: Record<string, Role> = {
   employee: "EMPLOYEE",
-  approver: "APPROVER",
-  travel_desk: "TRAVEL_DESK",
+  // The Manager (approver) and Booking assistant portals were removed: anyone
+  // still holding those old roles sees the Employee portal.
+  approver: "EMPLOYEE",
+  travel_desk: "EMPLOYEE",
   admin: "ADMIN",
   company_admin: "COMPANY_ADMIN",
 };
