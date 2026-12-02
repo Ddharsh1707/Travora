@@ -43,10 +43,11 @@ const WorkforceDetail = lazy(() => import("./WorkforceDetail"));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // ADMIN is shown as the "Director" and COMPANY_ADMIN as the "Travel Desk".
-// Both have the same permissions. TRAVEL_DESK is the older, limited booking
-// role, shown as "Booking assistant".
-const STAFF: Role[] = ["TRAVEL_DESK", "COMPANY_ADMIN", "ADMIN"];
-const OVERSIGHT: Role[] = ["APPROVER", "TRAVEL_DESK", "COMPANY_ADMIN", "ADMIN"];
+// Both have the same permissions. The old Manager (APPROVER) and Booking
+// assistant (TRAVEL_DESK) portals were removed; those people now sign in as
+// employees.
+const STAFF: Role[] = ["COMPANY_ADMIN", "ADMIN"];
+const OVERSIGHT: Role[] = ["COMPANY_ADMIN", "ADMIN"];
 const MANAGERS: Role[] = ["COMPANY_ADMIN", "ADMIN"];
 
 type TravelRoute = { href: string; label: string; icon: ReactNode; roles: Role[]; group: string; hiddenFor?: Role[]; match?: string[] };
@@ -67,11 +68,9 @@ const ADMIN: Role[] = ["COMPANY_ADMIN"];
 const ROUTES: TravelRoute[] = [
   // Employee portal: describe the trip, see the decision, see your own trips
   { group: "MY WORKSPACE", href: "/travel/home", label: "My dashboard", icon: <LayoutDashboard size={16} />, roles: ["EMPLOYEE"] },
-  { group: "MY WORKSPACE", href: "/travel/overview", label: "Overview", icon: <LayoutDashboard size={16} />, roles: ["APPROVER", "TRAVEL_DESK"] },
-  { group: "MY WORKSPACE", href: "/travel/requests", label: "My travel requests", icon: <FileText size={16} />, roles: ["EMPLOYEE", "APPROVER", "TRAVEL_DESK"] },
-  { group: "MY WORKSPACE", href: "/travel/my", label: "My travel history", icon: <History size={16} />, roles: ["EMPLOYEE", "APPROVER", "TRAVEL_DESK"] },
+  { group: "MY WORKSPACE", href: "/travel/requests", label: "My travel requests", icon: <FileText size={16} />, roles: ["EMPLOYEE"] },
+  { group: "MY WORKSPACE", href: "/travel/my", label: "My travel history", icon: <History size={16} />, roles: ["EMPLOYEE"] },
   { group: "MY WORKSPACE", href: "/travel/documents", label: "Tickets & documents", icon: <ScanLine size={16} />, roles: ["EMPLOYEE"] },
-  { group: "MY WORKSPACE", href: "/travel/expenses", label: "My expenses", icon: <Receipt size={16} />, roles: ["APPROVER", "TRAVEL_DESK"] },
   // Director and Travel Desk: daily work
   { group: "DIRECTOR", href: "/travel/ceo", label: "Dashboard", icon: <LayoutDashboard size={16} />, roles: CEO },
   { group: "TRAVEL DESK PORTAL", href: "/travel/admin", label: "Dashboard", icon: <LayoutDashboard size={16} />, roles: ADMIN },
@@ -102,18 +101,6 @@ const ROUTES: TravelRoute[] = [
   // Director and Travel Desk: same job as another menu item, so reachable by link only
   { group: "DIRECTOR", href: "/travel/employees", label: "Employees: spend & history", icon: <UsersRound size={16} />, roles: MANAGERS, hiddenFor: MANAGERS },
   { group: "DIRECTOR", href: "/travel/reports", label: "Reports", icon: <BarChart3 size={16} />, roles: MANAGERS, hiddenFor: MANAGERS },
-  // Travel desk: upload the employee travel sheet, then see its report and each employee's history
-  { group: "BOOKINGS", href: "/travel/import", label: "Upload anything", icon: <FileSpreadsheet size={16} />, roles: ["TRAVEL_DESK"] },
-  { group: "BOOKINGS", href: "/travel/uploads", label: "Upload history", icon: <Archive size={16} />, roles: ["TRAVEL_DESK"] },
-  { group: "BOOKINGS", href: "/travel/employees", label: "Employee travel history", icon: <UsersRound size={16} />, roles: ["TRAVEL_DESK"] },
-  { group: "MY WORKSPACE", href: "/travel/approvals", label: "Approvals", icon: <ClipboardCheck size={16} />, roles: ["APPROVER"] },
-  { group: "MY WORKSPACE", href: "/travel/reports", label: "My reports", icon: <BarChart3 size={16} />, roles: ["APPROVER", "TRAVEL_DESK"] },
-  // Travel tools
-  { group: "TRAVEL", href: "/travel/search", label: "Search all trips", icon: <Search size={16} />, roles: ["APPROVER", "TRAVEL_DESK"] },
-  { group: "TRAVEL", href: "/travel/employees", label: "Employee travel", icon: <UsersRound size={16} />, roles: ["APPROVER"] },
-  { group: "TRAVEL", href: "/travel/bulk", label: "Bulk & group bookings", icon: <Plane size={16} />, roles: ["APPROVER", "TRAVEL_DESK"] },
-  { group: "TRAVEL", href: "/travel/documents", label: "Tickets & documents", icon: <ScanLine size={16} />, roles: ["APPROVER", "TRAVEL_DESK"] },
-  { group: "TRAVEL", href: "/travel/assistant", label: "Ask the assistant", icon: <Bot size={16} />, roles: ["APPROVER", "TRAVEL_DESK"], hiddenFor: ["APPROVER", "TRAVEL_DESK"] },
 ];
 
 /** Where each role lands after signing in. */
@@ -121,7 +108,7 @@ export function travelHomeFor(role: Role): string {
   if (role === "EMPLOYEE") return "/travel/home";
   if (role === "COMPANY_ADMIN") return "/travel/admin";
   if (role === "ADMIN" || role === "PLATFORM_ADMIN") return "/travel/ceo";
-  return "/travel/overview";
+  return "/travel/home";
 }
 
 export const travelPageMeta: Record<string, { eyebrow: string; title: string; description?: string }> = {

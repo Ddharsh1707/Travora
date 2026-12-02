@@ -211,6 +211,8 @@ export const DB_ROLE_LABELS: Record<DbRole, string> = {
   company_admin: "Travel Desk",
   admin: "Director",
 };
+/** Roles that can be given to someone. Manager (approver) and Booking assistant were removed. */
+export const ASSIGNABLE_ROLES: DbRole[] = ["employee", "company_admin", "admin"];
 
 export type Person = {
   id: string;
