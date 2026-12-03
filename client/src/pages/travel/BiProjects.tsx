@@ -10,6 +10,8 @@ import BiFilterBar from "./BiFilterBar";
 import { downloadTeamReport } from "./BiProjectDetail";
 import { Kpi, count, dateRange } from "./BiParts";
 import { Empty, ErrorNotice, Loading, PageHeader, formatMoney } from "./common";
+import { listProjectMembers, membersOf, type ProjectMember } from "../../lib/data/personProjects";
+import { projectDetailFromTrips, projectKey } from "../../lib/projectTeamReport";
 
 const STATUS_TONE: Record<ProjectStatus, string> = { active: "approved", completed: "completed", on_hold: "pending-approval", unknown: "booked" };
 export function ProjectStatusPill({ status }: { status: ProjectStatus }) {
@@ -31,6 +33,9 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
   const [sort, setSort] = useState<Sort>("spend");
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
+  // People whose project is set on Employees → Manage & logins.
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  useEffect(() => { listProjectMembers().then(setMembers).catch(() => setMembers([])); }, []);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -43,11 +48,24 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
   useEffect(() => load(), [load]);
 
   const cur = "INR";
-  const projects = useMemo(() => groupSheetProjects(trips ?? [], cur), [trips]);
+  const projects = useMemo(() => {
+    const fromTrips = groupSheetProjects(trips ?? [], cur);
+    // Projects that only have people so far (no travel yet) still get a row.
+    const seen = new Set(fromTrips.map((p) => p.key));
+    const extra = new Map<string, SheetProject>();
+    for (const m of members) {
+      const key = projectKey(m.project_name);
+      if (!key || seen.has(key) || extra.has(key)) continue;
+      extra.set(key, { key, name: m.project_name, spellings: [m.project_name], bookings: 0, travellers: 0, spend: 0, first_date: null, last_date: null,
+        detail: projectDetailFromTrips([], cur) });
+    }
+    return [...fromTrips, ...Array.from(extra.values())];
+  }, [trips, members]);
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = projects.filter((p) => !q || p.spellings.some((s) => s.toLowerCase().includes(q))
-      || p.detail.employees.some((e) => `${e.full_name} ${e.employee_code}`.toLowerCase().includes(q)));
+      || p.detail.employees.some((e) => `${e.full_name} ${e.employee_code}`.toLowerCase().includes(q))
+      || membersOf(members, { key: p.key }).some((m) => `${m.full_name} ${m.employee_id}`.toLowerCase().includes(q)));
     const by: Record<Sort, (a: SheetProject, b: SheetProject) => number> = {
       spend: (a, b) => b.spend - a.spend || b.bookings - a.bookings,
       bookings: (a, b) => b.bookings - a.bookings,
@@ -56,7 +74,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
       latest: (a, b) => (b.last_date ?? "").localeCompare(a.last_date ?? ""),
     };
     return [...list].sort(by[sort]);
-  }, [projects, query, sort]);
+  }, [projects, query, sort, members]);
   // With a search that matches one project, open it straight away.
   useEffect(() => { if (query.trim() && rows.length === 1) setOpen(rows[0].key); }, [query, rows]);
 
@@ -155,6 +173,13 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                           {isOpen && (
                             <tr>
                               <td colSpan={6} style={{ background: "var(--surface-soft, transparent)" }}>
+                                {membersOf(members, { key: p.key }).length > 0 && (
+                                  <p className="text-sm mb-3"><span className="card-kicker">People on this project:</span>{" "}
+                                    {membersOf(members, { key: p.key }).map((m, i) => (
+                                      <span key={m.id}>{i > 0 && ", "}<Link href={`/travel/employees/${m.id}`} className="font-semibold hover:underline">{m.full_name}</Link></span>
+                                    ))}
+                                  </p>
+                                )}
                                 <h3 className="card-kicker mb-2">Employees who worked under {p.name}</h3>
                                 <table className="bi-table">
                                   <thead><tr><th>Employee</th><th>Employee ID</th><th>Department</th><th className="text-right">Bookings</th><th className="text-right">Spend</th><th>Travel</th></tr></thead>
