@@ -28,6 +28,9 @@ $$;
 create function at.req(p uuid) returns public.travel_requests language sql security definer set search_path = '' as $$
   select * from public.travel_requests where employee_id = p order by created_at desc limit 1
 $$;
+create function at.guest(n text) returns public.profiles language sql security definer set search_path = '' as $$
+  select * from public.profiles where full_name = n
+$$;
 grant execute on all functions in schema at to authenticated, anon;
 
 insert into public.profiles (id, employee_id, full_name, email, department, role) values
@@ -81,6 +84,43 @@ select at.ok((select not cab_required and cab_details is null from at.req('85000
 reset role;
 delete from public.approvals where request_id = (at.req('85000000-0000-0000-0000-0000000000e3')).id;
 delete from public.travel_requests where id = (at.req('85000000-0000-0000-0000-0000000000e3')).id;
+set local role authenticated;
+select at.login('95000000-0000-0000-0000-0000000000c1');
+
+-- One-time travellers (20261203220000_one_time_travellers.sql)
+select at.ok(public.assign_trip(array['85000000-0000-0000-0000-0000000000e3']::uuid[],
+  '{"origin": "Hyderabad", "destination": "Vizag", "departure_date": "2026-12-22", "purpose": "Inspection",
+    "guests": [{"name": "Ramesh Gupta (Consultant)", "phone": "+91 98480 11111"}, {"name": "Lakshmi Rao"}]}'::jsonb) = 3,
+  'desk: one employee and two one-time travellers');
+select at.ok((select workforce_type = 'temporary_worker' and user_id is null and employee_id like 'ONE-%' and contact_phone = '+91 98480 11111'
+                from at.guest('Ramesh Gupta (Consultant)')),
+  'a typed name becomes a temporary worker with no login');
+select at.ok((select assignment_status = 'not_asked' and status = 'approved' from at.req((at.guest('Lakshmi Rao')).id)),
+  'no login: not asked to accept, ready to book');
+select at.ok((select assignment_status = 'awaiting' from at.req('85000000-0000-0000-0000-0000000000e3')),
+  'the employee with a login is still asked');
+select at.ok(at.count('85000000-0000-0000-0000-0000000000a1', 'request_submitted') = 0,
+  'Director is told "trip assigned", not asked to decide');
+
+-- The same name again reuses the record; a permanent employee's name is never taken over
+select at.ok(public.assign_trip(array[]::uuid[],
+  '{"origin": "Vizag", "destination": "Hyderabad", "departure_date": "2026-12-26", "purpose": "Return",
+    "guests": [{"name": "  lakshmi rao "}, {"name": "Bala Krishna"}]}'::jsonb) = 2,
+  'desk: only one-time travellers this time');
+select at.ok((select count(*) = 1 from public.profiles where lower(full_name) = 'lakshmi rao'), 'Lakshmi was not added twice');
+select at.ok((select count(*) = 2 from public.profiles where full_name = 'Bala Krishna'),
+  'a typed name matching a permanent employee makes a separate one-time record');
+select at.throws($$select public.assign_trip(array[]::uuid[],
+  '{"origin": "A", "destination": "B", "departure_date": "2026-12-20", "purpose": "Visit", "guests": [{"name": " "}]}'::jsonb)$$,
+  'desk: a blank name is refused');
+select at.throws($$select public.assign_trip(array[]::uuid[],
+  '{"origin": "A", "destination": "B", "departure_date": "2026-12-20", "purpose": "Visit", "guests": [{"name": "Kiran", "phone": "call me"}]}'::jsonb)$$,
+  'desk: a bad phone number is refused');
+reset role;
+delete from public.approvals where request_id in (select id from public.travel_requests where assignment_group is not null
+  and employee_id in (select id from public.profiles where employee_id like 'ONE-%' or id = '85000000-0000-0000-0000-0000000000e3'));
+delete from public.travel_requests where assignment_group is not null
+  and employee_id in (select id from public.profiles where employee_id like 'ONE-%' or id = '85000000-0000-0000-0000-0000000000e3');
 set local role authenticated;
 select at.login('95000000-0000-0000-0000-0000000000c1');
 

@@ -12,9 +12,38 @@ export const MAX_PEOPLE_PER_ASSIGNMENT = 200;
 
 const peopleInput = z
   .array(z.string().uuid())
-  .min(1, "Choose at least one employee")
   .max(MAX_PEOPLE_PER_ASSIGNMENT, `Choose at most ${MAX_PEOPLE_PER_ASSIGNMENT} people at a time`)
   .transform((ids) => Array.from(new Set(ids)));
+
+/**
+ * Someone who is not in the employee list and travels once (a visitor, a
+ * consultant). The database makes them a temporary worker with no login
+ * (20261203220000_one_time_travellers.sql).
+ */
+export type OneTimeTraveller = { name: string; phone?: string };
+
+const guestInput = z.object({
+  name: z
+    .string()
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .pipe(z.string().min(2, "Type the full name of each one-time traveller").max(120, "That name is too long")),
+  phone: z.string().trim().regex(/^[0-9+() -]{6,20}$/, "Enter a valid phone number").optional().or(z.literal("")).transform((v) => (v ? v : undefined)),
+});
+
+/** Cleans one-time travellers and drops repeated names (case does not matter). */
+export function cleanGuests(guests: OneTimeTraveller[]): OneTimeTraveller[] {
+  const seen = new Set<string>();
+  const out: OneTimeTraveller[] = [];
+  for (const g of guests) {
+    const parsed = guestInput.safeParse(g);
+    if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Check the one-time travellers.");
+    const key = parsed.data.name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(parsed.data.phone ? { name: parsed.data.name, phone: parsed.data.phone } : { name: parsed.data.name });
+  }
+  return out;
+}
 
 const replyInput = (accept: boolean) =>
   z
@@ -34,9 +63,12 @@ const cabInput = z
 export type AssignedTripInput = TravelRequestInput & { cab_required?: boolean; cab_details?: string };
 
 /** Checks the people and the trip. Returns what assign_trip() is sent, or throws a readable error. */
-export function prepareAssignment(employeeIds: string[], trip: AssignedTripInput): { p_employees: string[]; p_trip: Record<string, unknown> } {
+export function prepareAssignment(employeeIds: string[], trip: AssignedTripInput, guests: OneTimeTraveller[] = []): { p_employees: string[]; p_trip: Record<string, unknown> } {
   const people = peopleInput.safeParse(employeeIds);
   if (!people.success) throw new Error(people.error.issues[0]?.message ?? "Choose at least one employee");
+  const oneTime = cleanGuests(guests);
+  if (people.data.length + oneTime.length === 0) throw new Error("Choose at least one employee, or type the name of a one-time traveller");
+  if (people.data.length + oneTime.length > MAX_PEOPLE_PER_ASSIGNMENT) throw new Error(`Choose at most ${MAX_PEOPLE_PER_ASSIGNMENT} people at a time`);
   const parsed = travelRequestInput.safeParse(trip);
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Some trip details are not valid.");
   const cab = cabInput.safeParse({ cab_required: trip.cab_required ?? false, cab_details: trip.cab_details });
@@ -44,12 +76,12 @@ export function prepareAssignment(employeeIds: string[], trip: AssignedTripInput
   const t = parsed.data;
   return {
     p_employees: people.data,
-    p_trip: { ...t, estimated_cost: t.estimated_cost ?? null, ...cab.data },
+    p_trip: { ...t, estimated_cost: t.estimated_cost ?? null, ...cab.data, ...(oneTime.length ? { guests: oneTime } : {}) },
   };
 }
 
-export async function assignTrip(employeeIds: string[], trip: AssignedTripInput): Promise<number> {
-  const args = prepareAssignment(employeeIds, trip);
+export async function assignTrip(employeeIds: string[], trip: AssignedTripInput, guests: OneTimeTraveller[] = []): Promise<number> {
+  const args = prepareAssignment(employeeIds, trip, guests);
   const { data, error } = await getSupabase().rpc("assign_trip", args);
   if (error) throw friendlyError(error, "Could not assign the trip. Has the latest SQL been run in Supabase?");
   return Number(data ?? 0);
@@ -67,5 +99,6 @@ export function assignmentLabel(status: string | null | undefined): string {
   if (status === "awaiting") return "Waiting for the employee";
   if (status === "accepted") return "Accepted by the employee";
   if (status === "declined") return "Declined by the employee";
+  if (status === "not_asked") return "One-time traveller";
   return "";
 }

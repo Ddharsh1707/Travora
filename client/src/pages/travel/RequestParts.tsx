@@ -23,13 +23,13 @@ export function RequestStatusBadge({ status }: { status: string }) {
   return <span className={`status-badge status-${TONE[status] ?? "pending-approval"}`}><span className="status-dot" />{WORD[status] ?? status}</span>;
 }
 
-const ASSIGN_TONE: Record<string, string> = { awaiting: "pending-approval", accepted: "approved", declined: "rejected" };
+const ASSIGN_TONE: Record<string, string> = { awaiting: "pending-approval", accepted: "approved", declined: "rejected", not_asked: "completed" };
 
 /** For a trip the Travel Desk or Director assigned: has the employee answered yet? */
 export function AssignmentBadge({ r, forEmployee = false }: { r: TravelRequest; forEmployee?: boolean }) {
   const s = r.assignment_status;
   if (!s) return null;
-  const word = s === "awaiting" ? (forEmployee ? "Needs your answer" : "Waiting for the employee") : s === "accepted" ? "Accepted" : "Declined";
+  const word = s === "awaiting" ? (forEmployee ? "Needs your answer" : "Waiting for the employee") : s === "accepted" ? "Accepted" : s === "not_asked" ? "One-time traveller" : "Declined";
   return <span className={`status-badge status-${ASSIGN_TONE[s]}`}><span className="status-dot" />{word}</span>;
 }
 
@@ -74,6 +74,9 @@ export function RequestDecision({ r, forEmployee = true }: { r: TravelRequest; f
       {r.decision_comment && <div className="text-sm pl-6 whitespace-pre-wrap break-words">“{r.decision_comment}”</div>}
       {r.assignment_status === "awaiting" && (
         <div className="pl-6 text-xs opacity-70">{forEmployee ? "Please accept or decline it below." : "Waiting for the employee to accept or decline."}</div>
+      )}
+      {r.assignment_status === "not_asked" && !forEmployee && (
+        <div className="pl-6 text-xs opacity-70">One-time traveller without a login, so nobody is asked to accept. Book it when ready.</div>
       )}
       {r.assignment_status === "accepted" && (
         <div className="pl-6 text-sm">{forEmployee ? "You accepted it" : "The employee accepted it"}{r.assignment_replied_at ? ` on ${when(r.assignment_replied_at)}` : ""}{r.assignment_reply ? `: “${r.assignment_reply}”` : "."}</div>

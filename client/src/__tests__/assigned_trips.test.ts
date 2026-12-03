@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { MAX_PEOPLE_PER_ASSIGNMENT, assignmentLabel, prepareAssignment } from "../lib/data/assignedTrips.ts";
+import { MAX_PEOPLE_PER_ASSIGNMENT, assignmentLabel, cleanGuests, prepareAssignment } from "../lib/data/assignedTrips.ts";
 
 const root = path.resolve(process.cwd());
 const read = (f: string) => fs.readFileSync(path.join(root, f), "utf8");
@@ -38,6 +38,34 @@ describe("Assigning a trip: checks before it is sent", () => {
   test("hotel details are dropped when no hotel is needed", () => {
     const out = prepareAssignment([A], { ...trip, hotel_required: false, hotel_city: "Paradip" });
     assert.equal(out.p_trip.hotel_city, null);
+  });
+});
+
+describe("One-time travellers (people not in the employee list)", () => {
+  test("names are tidied, repeats dropped, phone kept when given", () => {
+    assert.deepEqual(cleanGuests([{ name: "  Ramesh   Gupta " , phone: "+91 98480 11111" }, { name: "ramesh gupta" }, { name: "Lakshmi Rao", phone: "" }]), [
+      { name: "Ramesh Gupta", phone: "+91 98480 11111" },
+      { name: "Lakshmi Rao" },
+    ]);
+  });
+  test("a name that is too short or a bad phone is refused", () => {
+    assert.throws(() => cleanGuests([{ name: "R" }]), /full name/);
+    assert.throws(() => cleanGuests([{ name: "Kiran", phone: "call me" }]), /valid phone/);
+  });
+  test("a trip can go to one-time travellers only, and they count towards the limit", () => {
+    const out = prepareAssignment([], trip, [{ name: "Ramesh Gupta" }]);
+    assert.deepEqual(out.p_employees, []);
+    assert.deepEqual(out.p_trip.guests, [{ name: "Ramesh Gupta" }]);
+    assert.equal("guests" in prepareAssignment([A], trip).p_trip, false);
+    const many = Array.from({ length: MAX_PEOPLE_PER_ASSIGNMENT }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    assert.throws(() => prepareAssignment(many, trip, [{ name: "One More" }]), /at most 200/);
+  });
+  test("the database makes them temporary workers with no login, not asked to accept", () => {
+    const sql = read("supabase/migrations/20261203220000_one_time_travellers.sql");
+    assert.match(sql, /'temporary_worker', 'verified', 'manual'/);
+    assert.match(sql, /case when v_has_login then 'awaiting' else 'not_asked' end/);
+    assert.match(sql, /p\.workforce_type <> 'permanent_employee'/);
+    assert.equal(assignmentLabel("not_asked"), "One-time traveller");
   });
 });
 

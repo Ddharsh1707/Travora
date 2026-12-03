@@ -77,7 +77,7 @@ export type TravelRequest = {
   assigned_by?: string | null;
   assigned_by_name?: string | null;
   assignment_group?: string | null;
-  assignment_status?: "awaiting" | "accepted" | "declined" | null;
+  assignment_status?: "awaiting" | "accepted" | "declined" | "not_asked" | null;
   assignment_reply?: string | null;
   assignment_replied_at?: string | null;
   cab_required?: boolean;
