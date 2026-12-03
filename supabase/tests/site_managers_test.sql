@@ -132,7 +132,7 @@ select smt.ok((public.demobilization_reply(
 
 select smt.login('92000000-0000-0000-0000-0000000000c1');
 select smt.ok((public.demobilization_decide(
-  (select id from public.demobilization_requests where route = 'admin_desk'), 'approved')).decided_by_role = 'Admin Desk',
+  (select id from public.demobilization_requests where route = 'admin_desk'), 'approved')).decided_by_role = 'Travel Desk',
   'travel desk: approves the Admin Desk request');
 select smt.ok((select active from public.profiles where id = '82000000-0000-0000-0000-0000000000e2'),
   'approval does not switch the employee off');
