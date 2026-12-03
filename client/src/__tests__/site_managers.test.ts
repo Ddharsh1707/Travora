@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
 import {
-  ROUTE_LABEL, assignSchema, canDecide, decideSchema, describeActivity, filterRequests, groupTeams, requestTitle, siteManagerChoices, siteRequestSchema, submitSchema,
+  DEMOB_DESTINATIONS, ROUTE_LABEL, assignSchema, canDecide, decideSchema, describeActivity, filterRequests, groupTeams, isRoutedTo, requestTitle, siteManagerChoices, siteRequestSchema, submitSchema,
   type DemobRequest, type SitePerson,
 } from "../lib/data/siteManagers.ts";
 import { ASSIGNABLE_ROLES, DB_ROLE_LABELS } from "../lib/data/expenses.ts";
@@ -99,11 +99,11 @@ describe("Site managers: the role and requests to both reviewers", () => {
   });
   test("the request type is Demobilization or Other, and Other needs typed text", () => {
     const items = [{ employee_id: A, reason: "Scope finished" }];
-    assert.equal(siteRequestSchema.safeParse({ type: "demobilization", items }).success, true);
-    assert.equal(siteRequestSchema.safeParse({ type: "other", label: " ", items }).success, false);
-    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "Transfer to Vizag", items }).success, true);
+    assert.equal(siteRequestSchema.safeParse({ type: "demobilization", route: "director", items }).success, true);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: " ", route: "director", items }).success, false);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "Transfer to Vizag", route: "director", items }).success, true);
     assert.equal(siteRequestSchema.safeParse({ type: "leave", items }).success, false);
-    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "x".repeat(121), items }).success, false);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "x".repeat(121), route: "director", items }).success, false);
   });
   test("the request reads as its type, or the typed text for Other", () => {
     assert.equal(requestTitle({ request_type: "demobilization", request_label: null }), "Demobilization");
@@ -130,5 +130,26 @@ describe("Site managers: the permanent list", () => {
     assert.deepEqual(siteManagerChoices(people).map((p) => p.full_name), ["Bala", "Zara"]);
     assert.deepEqual(siteManagerChoices(people, [C]).map((p) => p.full_name), ["Zara"]);
     assert.deepEqual(siteManagerChoices([person(B, "Arun")]), []);
+  });
+});
+
+describe("Site managers: every request goes to the chosen team", () => {
+  const items = [{ employee_id: A, reason: "Scope finished" }];
+  test("demobilization and Other each need exactly one of two destinations", () => {
+    assert.equal(siteRequestSchema.safeParse({ type: "demobilization", items }).success, false);
+    assert.equal(siteRequestSchema.safeParse({ type: "demobilization", route: "admin_desk", items }).success, true);
+    assert.equal(siteRequestSchema.safeParse({ type: "demobilization", route: "both", items }).success, false);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "Accommodation", items }).success, false);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "Accommodation", route: "both", items }).success, false);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "Accommodation", route: "director", items }).success, true);
+    assert.deepEqual(DEMOB_DESTINATIONS.map((r) => `Send to ${ROUTE_LABEL[r]}`), ["Send to MD/Director", "Send to Travel Desk"]);
+  });
+  test("each team sees what was sent to it, plus requests sent to both", () => {
+    assert.equal(isRoutedTo("director", true), true);
+    assert.equal(isRoutedTo("director", false), false);
+    assert.equal(isRoutedTo("admin_desk", false), true);
+    assert.equal(isRoutedTo("admin_desk", true), false);
+    assert.equal(isRoutedTo("both", false), true);
+    assert.equal(canDecide("director", false), false);
   });
 });
