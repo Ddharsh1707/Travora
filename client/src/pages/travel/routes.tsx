@@ -90,6 +90,7 @@ const ROUTES: TravelRoute[] = [
   // Site manager portal (the Site manager role signs in as an employee with a team; travelRail builds their menu).
   { group: "SITE MANAGER PORTAL", href: "/travel/site-requests", label: "Site requests", icon: <ClipboardCheck size={16} />, roles: ["EMPLOYEE"], hiddenFor: ["EMPLOYEE"] },
   { group: "SITE MANAGER PORTAL", href: "/travel/site-history", label: "Site history", icon: <History size={16} />, roles: ["EMPLOYEE"], hiddenFor: ["EMPLOYEE"] },
+  { group: "SITE MANAGER PORTAL", href: "/travel/site-tickets", label: "Site tickets", icon: <ScanLine size={16} />, roles: ["EMPLOYEE"], hiddenFor: ["EMPLOYEE"] },
   // The AI assistant is not in any menu: the floating "Ask Trapple AI" button
   // opens it. The page stays reachable from the chat's full-screen link.
   { group: "DIRECTOR", href: "/travel/assistant", label: "AI assistant", icon: <Bot size={16} />, roles: MANAGERS, hiddenFor: MANAGERS },
@@ -152,6 +153,7 @@ export const travelPageMeta: Record<string, { eyebrow: string; title: string; de
   "/travel/site-team": { eyebrow: "Site manager", title: "My site team" },
   "/travel/site-requests": { eyebrow: "Site manager", title: "Site requests" },
   "/travel/site-history": { eyebrow: "Site manager", title: "Site history" },
+  "/travel/site-tickets": { eyebrow: "Site manager", title: "Site tickets" },
 };
 
 type NavItem = { label: string; href: string; icon: ReactNode; match?: string[] };
@@ -250,6 +252,7 @@ export function travelRail(role: Role, isSiteManager = false): RailSection[] {
       { key: "home", label: "Home", icon: <HomeIcon size={19} />, entries: [{ label: "Site dashboard", href: SITE_HOME }] },
       { key: "site", label: "Site team", icon: <HardHat size={19} />, entries: [
         { label: "My team", href: SITE_HOME },
+        { label: "Tickets", href: "/travel/site-tickets" },
         { label: "Requests", href: "/travel/site-requests" },
         { label: "History", href: "/travel/site-history" },
       ] },
@@ -351,6 +354,8 @@ export function TravelPage({ path, user }: { path: string; user: AuthUser }) {
       return user.role === "EMPLOYEE" ? <SiteTeam key="requests" name={name} initialTab="requests" /> : null;
     case "/travel/site-history":
       return user.role === "EMPLOYEE" ? <SiteTeam key="activity" name={name} initialTab="activity" /> : null;
+    case "/travel/site-tickets":
+      return user.role === "EMPLOYEE" ? <SiteTeam key="tickets" name={name} initialTab="tickets" /> : null;
     case "/travel/home":
       return <EmployeeHome name={name} profileId={profileId} />;
     case "/travel/expenses":

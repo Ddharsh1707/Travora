@@ -11,6 +11,7 @@ import {
 } from "../../lib/data/siteManagers";
 import { Empty, ErrorNotice, Loading, PageHeader, PeopleTabs, Stat, formatDate } from "./common";
 import { ActivityList, DemobDetails, DemobStatusBadge, RouteBadge } from "./SiteParts";
+import { TravelHistoryButton } from "./TravelHistory";
 
 type Tab = "requests" | "list" | "teams" | "activity";
 type PeopleShow = "all" | "assigned" | "unassigned" | "managers";
@@ -154,6 +155,7 @@ function RequestsView({ requests, isCeo, onChanged }: { requests: DemobRequest[]
                   <span className="ml-auto flex flex-wrap gap-2"><RouteBadge route={r.route} /><DemobStatusBadge status={r.status} /></span>
                 </div>
                 <DemobDetails r={r} forManager={false} />
+                {r.employee_id && <div className="flex justify-end"><TravelHistoryButton employeeId={r.employee_id} employeeName={r.employee_name} /></div>}
                 {r.status === "pending" && (mayDecide ? (
                   <div className="grid gap-2 md:grid-cols-[1fr_auto] md:items-end border-t pt-3" style={{ borderColor: "var(--line)" }}>
                     <label className="field m-0">

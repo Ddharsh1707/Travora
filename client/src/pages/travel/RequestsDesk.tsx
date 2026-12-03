@@ -10,6 +10,7 @@ import { TravelRecordDialog } from "./TravelRecordDialog";
 import { RequestTickets, useRequestTickets } from "./RequestTickets";
 import { AssignTripDialog } from "./AssignTripDialog";
 import { AssignmentBadge } from "./RequestParts";
+import { SiteActionNotice, useTicketSiteStatus } from "./TravelHistory";
 
 const TABS: Array<{ key: RequestStatus | "all"; label: string }> = [
   { key: "pending", label: "Waiting for a decision" },
@@ -49,6 +50,7 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
   useLiveRefresh(["travel_requests"], load);
 
   const { byRequest, reload: reloadTickets } = useRequestTickets(rows);
+  const siteStatus = useTicketSiteStatus(rows);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -149,6 +151,7 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
                 </div>
               )}
               <RequestTickets request={r} docs={byRequest[r.id] ?? []} canUpload onUploaded={() => void reloadTickets()} />
+              <SiteActionNotice request={r} status={siteStatus[r.id]} hasTicket={(byRequest[r.id] ?? []).length > 0} />
             </article>
           ))}
         </div>
