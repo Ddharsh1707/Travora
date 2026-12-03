@@ -197,7 +197,8 @@ declare
   -- Functions any signed-in person may call; they scope results to the caller themselves.
   open_to_all constant text[] := array[
     'get_my_profile', 'consume_rate_limit', 'decide_travel_request', 'record_report_generated',
-    'spend_summary', 'travel_report', 'project_choices', 'location_search', 'dashboard_counts'];
+    'spend_summary', 'travel_report', 'project_choices', 'location_search', 'dashboard_counts',
+    'site_manager_me'];
   args text;
   checked int := 0;
 begin
