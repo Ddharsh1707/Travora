@@ -79,6 +79,7 @@ done
 "${PSQL[@]}" -f "$HERE/site_manager_portal_test.sql"
 "${PSQL[@]}" -f "$HERE/site_manager_list_test.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261203170000_sign_in_security.sql"
+"${PSQL[@]}" -f "$HERE/../migrations/20261203200000_role_change_signout_off.sql"
 "${PSQL[@]}" -f "$HERE/sign_in_security_test.sql"
 "${PSQL[@]}" -f "$HERE/site_request_destination_test.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261203190000_assigned_trips.sql"
