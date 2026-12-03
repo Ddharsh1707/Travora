@@ -10,15 +10,26 @@ import { friendlyError } from "./travel";
  * each with a reason, to either the Admin Desk (Travel Desk) or the MD/Director.
  * A request is only a request: nobody is switched off by it. Every check is
  * done again in the database; the checks here only give clear messages.
+ *
+ * Since 20261203140100 "Site manager" is also a role with its own portal, and
+ * new requests (demobilization or "other") go to both the Travel Desk and the
+ * MD/Director (route "both"); either can decide. Older requests keep their route.
  */
 
-export type DemobRoute = "admin_desk" | "director";
+export type DemobRoute = "admin_desk" | "director" | "both";
+export type RequestType = "demobilization" | "other";
 export type DemobStatus = "pending" | "more_info" | "approved" | "rejected" | "withdrawn";
 export type DemobDecision = "approved" | "rejected" | "more_info";
 
 export const ROUTE_LABEL: Record<DemobRoute, string> = {
   admin_desk: "Admin Desk",
   director: "MD/Director",
+  both: "Travel Desk and MD/Director",
+};
+
+export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
+  demobilization: "Demobilization",
+  other: "Other",
 };
 
 export const STATUS_LABEL: Record<DemobStatus, string> = {
@@ -44,7 +55,7 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   assigned: "Assigned to site manager",
   moved: "Moved to another site manager",
   unassigned: "Removed from site team",
-  request_submitted: "Demobilization requested",
+  request_submitted: "Request sent",
   request_approved: "Request approved",
   request_rejected: "Request rejected",
   request_more_info: "More information asked",
@@ -90,6 +101,8 @@ export type DemobRequest = {
   site_manager_id: string | null;
   site_manager_name: string;
   route: DemobRoute;
+  request_type?: RequestType;
+  request_label?: string | null;
   reason: string;
   status: DemobStatus;
   submitted_by_name: string;
@@ -127,6 +140,12 @@ export const submitSchema = z.object({
   })).min(1, "Choose at least one employee.").max(200, "Send at most 200 requests at a time."),
 });
 
+export const siteRequestSchema = z.object({
+  type: z.enum(["demobilization", "other"], { message: "Choose the type of request." }),
+  label: z.string().trim().max(120, "Please keep the request type under 120 characters.").optional(),
+  items: submitSchema.shape.items,
+}).refine((v) => v.type !== "other" || (v.label ?? "").length >= 2, { message: "Type what the request is about.", path: ["label"] });
+
 export const assignSchema = z.object({
   siteManagerId: uuid,
   employeeIds: z.array(uuid).min(1, "Choose at least one employee.").max(500, "Assign at most 500 employees at a time."),
@@ -148,9 +167,14 @@ function check<T>(schema: z.ZodType<T>, value: unknown): T {
 // Pure helpers (tested in __tests__/site_managers.test.ts)
 // ---------------------------------------------------------------------------
 
-/** Can this reviewer decide this request? Admin Desk: Travel Desk or Director. MD/Director: Director only. */
+/** Can this reviewer decide this request? Both or Admin Desk: Travel Desk or Director. MD/Director: Director only. */
 export function canDecide(route: DemobRoute, isDirector: boolean): boolean {
-  return route === "admin_desk" || isDirector;
+  return route !== "director" || isDirector;
+}
+
+/** What the request is for: "Demobilization", or the text typed for "Other". */
+export function requestTitle(r: Pick<DemobRequest, "request_type" | "request_label">): string {
+  return r.request_type === "other" ? (r.request_label?.trim() || "Other request") : "Demobilization";
 }
 
 /** Site managers with their teams, for the overview cards. */
@@ -177,7 +201,7 @@ export function filterRequests(rows: DemobRequest[], f: RequestFilter): DemobReq
     if (f.status === "open" && !(r.status === "pending" || r.status === "more_info")) return false;
     if (f.status && f.status !== "open" && f.status !== "all" && r.status !== f.status) return false;
     if (!term) return true;
-    return [r.employee_name, r.employee_code, r.site_manager_name, r.reason].some((v) => (v ?? "").toLowerCase().includes(term));
+    return [r.employee_name, r.employee_code, r.site_manager_name, r.reason, r.request_label].some((v) => (v ?? "").toLowerCase().includes(term));
   });
 }
 
@@ -239,6 +263,18 @@ export async function submitDemobilization(route: DemobRoute, items: Array<{ emp
   const input = check(submitSchema, { route, items });
   const { data, error } = await getSupabase().rpc("demobilization_submit", { p_route: input.route, p_items: input.items });
   if (error) throw friendlyError(error, "Could not send the request.");
+  return Number(data) || 0;
+}
+
+/** Sends one request per employee to both the Travel Desk and the MD/Director. */
+export async function submitSiteRequest(type: RequestType, label: string, items: Array<{ employee_id: string; reason: string }>): Promise<number> {
+  const input = check(siteRequestSchema, { type, label, items });
+  const { data, error } = await getSupabase().rpc("site_request_submit", {
+    p_type: input.type,
+    p_label: input.type === "other" ? input.label : null,
+    p_items: input.items,
+  });
+  if (error) throw friendlyError(error, "Could not send the request. Has the latest SQL been run in Supabase?");
   return Number(data) || 0;
 }
 

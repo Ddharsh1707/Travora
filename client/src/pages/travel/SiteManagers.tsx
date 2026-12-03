@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import ModalPortal from "../../components/ModalPortal";
 import { useLiveRefresh } from "../../lib/data/reports";
 import {
-  ROUTE_LABEL, assignToSiteManager, canDecide, decideDemobilization, filterRequests, groupTeams, listDemobRequests,
+  assignToSiteManager, canDecide, decideDemobilization, filterRequests, groupTeams, listDemobRequests,
   listSiteActivity, listSitePeople, removeFromSiteTeam, setSiteManager,
   type DemobDecision, type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity, type SitePerson,
 } from "../../lib/data/siteManagers";
@@ -20,9 +20,9 @@ const STATUS_TABS: Array<[DemobStatus | "open" | "all", string]> = [
 
 /**
  * Site managers for the Travel Desk and the Director: who is on which site
- * team, the demobilization requests from site managers, and the full history.
- * Requests sent to the Admin Desk can be decided by either; requests sent to
- * the MD/Director by the Director only. The database checks every action.
+ * team, the requests from site managers, and the full history. New requests
+ * go to both the Travel Desk and the MD/Director and either can decide them.
+ * Older requests sent only to the MD/Director: the Director only. The database checks every action.
  */
 export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
   const [tab, setTab] = useState<Tab>("requests");
@@ -47,8 +47,7 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
   useLiveRefresh(["demobilization_requests", "site_manager_assignments", "site_manager_activity"], load);
 
   const teams = useMemo(() => groupTeams(people), [people]);
-  const myRoute: DemobRoute = isCeo ? "director" : "admin_desk";
-  const waitingForMe = requests.filter((r) => r.status === "pending" && r.route === myRoute).length;
+  const waitingForMe = requests.filter((r) => r.status === "pending" && canDecide(r.route, isCeo)).length;
   const assigned = people.filter((p) => p.site_manager_id).length;
   const moreInfo = requests.filter((r) => r.status === "more_info").length;
 
@@ -57,7 +56,7 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
       <PageHeader
         eyebrow="DIRECTOR & TRAVEL DESK"
         title="Site managers"
-        description="Put employees on a site manager's team and review their demobilization requests. Requests sent to the Admin Desk can be decided by the Travel Desk or the Director; requests sent to the MD/Director by the Director only."
+        description="Put employees on a site manager's team and review their requests. Every request goes to both the Travel Desk and the MD/Director, and either of you can approve, reject or ask for more information."
       />
       <PeopleTabs current="sites" />
       {error && <ErrorNotice message={error} onRetry={load} />}
@@ -65,12 +64,12 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Stat label="Site managers" value={String(teams.length)} />
         <Stat label="Employees on site teams" value={String(assigned)} />
-        <Stat label={`Waiting for the ${ROUTE_LABEL[myRoute]}`} value={String(waitingForMe)} detail={isCeo ? "Sent to you" : "Sent to the Travel Desk"} />
+        <Stat label="Waiting for your review" value={String(waitingForMe)} detail={isCeo ? "You can decide these" : "Travel Desk can decide these"} />
         <Stat label="More info asked" value={String(moreInfo)} detail="Waiting for the site manager" />
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Site manager views">
-        {([["requests", "Demobilization requests"], ["teams", "Teams & assignments"], ["activity", "Activity history"]] as const).map(([k, label]) => (
+        {([["requests", "Site requests"], ["teams", "Teams & assignments"], ["activity", "Activity history"]] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`button ${tab === k ? "button-primary" : "button-ghost"}`} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
@@ -130,6 +129,7 @@ function RequestsView({ requests, isCeo, onChanged }: { requests: DemobRequest[]
         ))}
         <select aria-label="Sent to" value={route} onChange={(e) => setRoute(e.target.value as DemobRoute | "all")} className="button button-ghost">
           <option value="all">Sent to anyone</option>
+          <option value="both">Sent to Travel Desk and MD/Director</option>
           <option value="admin_desk">Sent to Admin Desk</option>
           <option value="director">Sent to MD/Director</option>
         </select>
@@ -137,7 +137,7 @@ function RequestsView({ requests, isCeo, onChanged }: { requests: DemobRequest[]
       </div>
 
       {shown.length === 0 ? (
-        <div className="panel"><Empty title="Nothing here" description={status === "open" ? "Demobilization requests from site managers appear here as soon as they are sent." : "No requests match this filter."} /></div>
+        <div className="panel"><Empty title="Nothing here" description={status === "open" ? "Demobilization and other requests from site managers appear here as soon as they are sent." : "No requests match this filter."} /></div>
       ) : (
         <div className="grid gap-3">
           {shown.map((r) => {

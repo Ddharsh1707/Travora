@@ -521,7 +521,7 @@ function Topbar({ onMenu, onOpenSearch, meta, user }: { onMenu: () => void; onOp
           <div className="avatar avatar-small">{initials}</div>
           <div className="topbar-user-copy">
             <strong>{user.username}</strong>
-            <span className={`role-pill role-pill-${user.role.toLowerCase()}`}>{roleLabels[user.role]}</span>
+            <span className={`role-pill role-pill-${user.role.toLowerCase()}`}>{(user as { isSiteManager?: boolean }).isSiteManager ? "Site manager" : roleLabels[user.role]}</span>
           </div>
           <ChevronDown size={15} className="muted-icon" />
         </Link>
@@ -579,7 +579,7 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
   // Supabase portals use the slim icon rail with fly-out menus.
   const rail = useMemo(() => (isSupabaseEnabled ? travelRail(role, !!(user as { isSiteManager?: boolean }).isSiteManager) : []), [role, user]);
   const useRail = rail.length > 0;
-  const railProps = { sections: rail, path, userName: user.username, userCode: user.employeeId || "", roleLabel: roleLabels[role], onLogout };
+  const railProps = { sections: rail, path, userName: user.username, userCode: user.employeeId || "", roleLabel: (user as { isSiteManager?: boolean }).isSiteManager ? "Site manager" : roleLabels[role], onLogout };
   if (useRail) {
     return (
       <div className="app-shell rail-shell">
@@ -7313,6 +7313,7 @@ function AppRouter() {
   };
   if (isSupabaseEnabled) {
     for (const r of Object.keys(roleRoots) as Role[]) roleRoots[r] = travelHomeFor(r);
+    if ((user as { isSiteManager?: boolean } | null)?.isSiteManager) roleRoots.EMPLOYEE = travelHomeFor("EMPLOYEE", true);
   }
   const path = location;
   const adminPaths = [
@@ -7449,7 +7450,7 @@ function AppRouter() {
       <LoginPage
         onAuthenticated={(nextUser) => {
           setUser(nextUser);
-          setLocation(roleRoots[nextUser.role]);
+          setLocation(isSupabaseEnabled ? travelHomeFor(nextUser.role, !!(nextUser as { isSiteManager?: boolean }).isSiteManager) : roleRoots[nextUser.role]);
         }}
         onBackToHome={() => setLocation("/")}
       />

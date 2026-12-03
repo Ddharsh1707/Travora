@@ -55,6 +55,7 @@ const MANAGERS: Role[] = ["COMPANY_ADMIN", "ADMIN"];
 type TravelRoute = { href: string; label: string; icon: ReactNode; roles: Role[]; group: string; hiddenFor?: Role[]; match?: string[] };
 
 const CEO: Role[] = ["ADMIN"];
+const SITE_HOME = "/travel/site-team";
 const ADMIN: Role[] = ["COMPANY_ADMIN"];
 
 /**
@@ -86,6 +87,9 @@ const ROUTES: TravelRoute[] = [
   { group: "TRAVEL DESK PORTAL", href: "/travel/site-managers", label: "Site managers", icon: <HardHat size={16} />, roles: ADMIN },
   // Site managers are employees with a team; the rail adds this link only for them (travelRail).
   { group: "MY WORKSPACE", href: "/travel/site-team", label: "My site team", icon: <HardHat size={16} />, roles: ["EMPLOYEE"], hiddenFor: ["EMPLOYEE"] },
+  // Site manager portal (the Site manager role signs in as an employee with a team; travelRail builds their menu).
+  { group: "SITE MANAGER PORTAL", href: "/travel/site-requests", label: "Site requests", icon: <ClipboardCheck size={16} />, roles: ["EMPLOYEE"], hiddenFor: ["EMPLOYEE"] },
+  { group: "SITE MANAGER PORTAL", href: "/travel/site-history", label: "Site history", icon: <History size={16} />, roles: ["EMPLOYEE"], hiddenFor: ["EMPLOYEE"] },
   // The AI assistant is not in any menu: the floating "Ask Trapple AI" button
   // opens it. The page stays reachable from the chat's full-screen link.
   { group: "DIRECTOR", href: "/travel/assistant", label: "AI assistant", icon: <Bot size={16} />, roles: MANAGERS, hiddenFor: MANAGERS },
@@ -109,8 +113,9 @@ const ROUTES: TravelRoute[] = [
   { group: "DIRECTOR", href: "/travel/reports", label: "Reports", icon: <BarChart3 size={16} />, roles: MANAGERS, hiddenFor: MANAGERS },
 ];
 
-/** Where each role lands after signing in. */
-export function travelHomeFor(role: Role): string {
+/** Where each role lands after signing in. Site managers land on their portal. */
+export function travelHomeFor(role: Role, isSiteManager = false): string {
+  if (role === "EMPLOYEE" && isSiteManager) return SITE_HOME;
   if (role === "EMPLOYEE") return "/travel/home";
   if (role === "COMPANY_ADMIN") return "/travel/admin";
   if (role === "ADMIN" || role === "PLATFORM_ADMIN") return "/travel/ceo";
@@ -145,6 +150,8 @@ export const travelPageMeta: Record<string, { eyebrow: string; title: string; de
   "/travel/bi/workforce": { eyebrow: "Business Intelligence", title: "Temporary Workforce" },
   "/travel/site-managers": { eyebrow: "Management", title: "Site managers" },
   "/travel/site-team": { eyebrow: "Site manager", title: "My site team" },
+  "/travel/site-requests": { eyebrow: "Site manager", title: "Site requests" },
+  "/travel/site-history": { eyebrow: "Site manager", title: "Site history" },
 };
 
 type NavItem = { label: string; href: string; icon: ReactNode; match?: string[] };
@@ -237,6 +244,24 @@ export function travelRail(role: Role, isSiteManager = false): RailSection[] {
       HELP,
     ]);
   }
+  if (role === "EMPLOYEE" && isSiteManager) {
+    // Site manager portal: their team and requests first, their own travel after.
+    return keep([
+      { key: "home", label: "Home", icon: <HomeIcon size={19} />, entries: [{ label: "Site dashboard", href: SITE_HOME }] },
+      { key: "site", label: "Site team", icon: <HardHat size={19} />, entries: [
+        { label: "My team", href: SITE_HOME },
+        { label: "Requests", href: "/travel/site-requests" },
+        { label: "History", href: "/travel/site-history" },
+      ] },
+      { key: "travel", label: "My travel", icon: <Plane size={19} />, entries: [
+        { label: "My dashboard", href: "/travel/home" },
+        { label: "My travel requests", href: "/travel/requests" },
+        { label: "My travel history", href: "/travel/my" },
+        { label: "Tickets & documents", href: "/travel/documents" },
+      ] },
+      HELP,
+    ]);
+  }
   if (role === "EMPLOYEE") {
     return keep([
       { key: "home", label: "Home", icon: <HomeIcon size={19} />, entries: [{ label: "My dashboard", href: "/travel/home" }] },
@@ -321,7 +346,11 @@ export function TravelPage({ path, user }: { path: string; user: AuthUser }) {
     case "/travel/site-managers":
       return isManager ? <SiteManagers isCeo={user.role === "ADMIN"} /> : null;
     case "/travel/site-team":
-      return user.role === "EMPLOYEE" ? <SiteTeam name={name} /> : null;
+      return user.role === "EMPLOYEE" ? <SiteTeam key="team" name={name} /> : null;
+    case "/travel/site-requests":
+      return user.role === "EMPLOYEE" ? <SiteTeam key="requests" name={name} initialTab="requests" /> : null;
+    case "/travel/site-history":
+      return user.role === "EMPLOYEE" ? <SiteTeam key="activity" name={name} initialTab="activity" /> : null;
     case "/travel/home":
       return <EmployeeHome name={name} profileId={profileId} />;
     case "/travel/expenses":

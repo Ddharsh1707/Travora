@@ -19,6 +19,8 @@ const ROLE_MAP: Record<string, Role> = {
   travel_desk: "EMPLOYEE",
   admin: "ADMIN",
   company_admin: "COMPANY_ADMIN",
+  // Site managers sign in to the site manager portal: an employee menu plus their team.
+  site_manager: "EMPLOYEE",
 };
 
 type ProfileRow = {
@@ -66,8 +68,8 @@ async function loadMyProfile(): Promise<SupabaseAuthUser> {
     throw new Error("Your account is not active yet. Ask an administrator to link it to your employee record.");
   }
   const user = profileToAuthUser(row);
-  // Site managers are employees with a team: they get one extra menu link.
-  if (user.role === "EMPLOYEE") user.isSiteManager = (await getSiteManagerMe()).is_site_manager;
+  // Site managers are employees with a team: they get the site manager portal.
+  if (user.role === "EMPLOYEE") user.isSiteManager = row.role === "site_manager" || (await getSiteManagerMe()).is_site_manager;
   return user;
 }
 

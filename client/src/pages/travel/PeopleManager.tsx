@@ -86,6 +86,7 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
   async function changeRole(p: Person, role: DbRole) {
     if (role === p.role) return;
     if (role === "admin" && !window.confirm(`Give ${p.full_name} full Director access to all employees and expenses?`)) return;
+    if (p.role === "site_manager" && !window.confirm(`Take the Site manager role from ${p.full_name}? Their site team is cleared and they lose the site manager portal.`)) return;
     if (role === "company_admin" && !window.confirm(`Make ${p.full_name} a Travel Desk member? They get the same full access as the Director: every employee, expense, upload, role and reset.`)) return;
     try {
       await setRole(p.id, role);
