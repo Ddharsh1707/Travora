@@ -73,6 +73,13 @@ export type TravelRequest = {
   decided_by_role?: "CEO" | "Admin" | "Manager" | null;
   decided_at?: string | null;
   decision_comment?: string | null;
+  // Trips the Travel Desk or Director assigned (lib/data/assignedTrips.ts)
+  assigned_by?: string | null;
+  assigned_by_name?: string | null;
+  assignment_group?: string | null;
+  assignment_status?: "awaiting" | "accepted" | "declined" | null;
+  assignment_reply?: string | null;
+  assignment_replied_at?: string | null;
   employee?: { full_name: string; employee_id: string; department: string | null; role?: string | null } | null;
   approver?: { full_name: string } | null;
 };

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { CheckCircle2, Plane, Search, XCircle } from "lucide-react";
+import { CheckCircle2, Plane, Search, Send, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useLiveRefresh } from "../../lib/data/reports";
 import { decideRequest, listAllRequests, type RequestStatus, type TravelRequest } from "../../lib/data/travel";
@@ -8,6 +8,8 @@ import { Empty, ErrorNotice, Loading, PageHeader, Stat, formatDate } from "./com
 import { RequestDecision, RequestDetails, RequestStatusBadge } from "./RequestParts";
 import { TravelRecordDialog } from "./TravelRecordDialog";
 import { RequestTickets, useRequestTickets } from "./RequestTickets";
+import { AssignTripDialog } from "./AssignTripDialog";
+import { AssignmentBadge } from "./RequestParts";
 
 const TABS: Array<{ key: RequestStatus | "all"; label: string }> = [
   { key: "pending", label: "Waiting for a decision" },
@@ -29,6 +31,7 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
   const [comments, setComments] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [booking, setBooking] = useState<TravelRequest | null>(null);
+  const [assigning, setAssigning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -89,6 +92,7 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
         eyebrow="DIRECTOR & TRAVEL DESK"
         title="Travel requests"
         description="Every employee request reaches the Director and the Travel Desk at the same time. Whoever decides first, the employee sees the decision and your comment straight away."
+        actions={<button type="button" className="button button-primary" onClick={() => setAssigning(true)}><Send size={16} /> Assign a trip</button>}
       />
       {error && <ErrorNotice message={error} onRetry={load} />}
 
@@ -122,7 +126,7 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
                 <Link href={`/travel/employees/${r.employee_id}`} className="font-semibold hover:underline">{r.employee?.full_name ?? "Employee"}</Link>
                 <span className="text-xs opacity-60">{r.employee?.employee_id}{r.employee?.department ? ` · ${r.employee.department}` : ""}</span>
                 <span className="text-xs opacity-60">· sent {formatDate(r.created_at)}</span>
-                <span className="ml-auto"><RequestStatusBadge status={r.status} /></span>
+                <span className="ml-auto flex flex-wrap items-center gap-2"><AssignmentBadge r={r} /><RequestStatusBadge status={r.status} /></span>
               </div>
               <RequestDetails r={r} />
               {r.status === "pending" ? (
@@ -148,6 +152,14 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
             </article>
           ))}
         </div>
+      )}
+
+      {assigning && (
+        <AssignTripDialog
+          profileId={profileId}
+          onClose={() => setAssigning(false)}
+          onSaved={() => { setAssigning(false); setTab("approved"); void load(); }}
+        />
       )}
 
       {booking && (

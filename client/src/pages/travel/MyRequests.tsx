@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { CheckCircle2, Plus, Send, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useLiveRefresh } from "../../lib/data/reports";
 import { TIMES_OF_DAY, cancelMyRequest, createMyRequest, listMyRequests, type TravelRequest } from "../../lib/data/travel";
 import { Empty, ErrorNotice, Loading, PageHeader, Stat, labelFor } from "./common";
-import { RequestDecision, RequestDetails, RequestStatusBadge } from "./RequestParts";
+import { AssignmentBadge, RequestDecision, RequestDetails, RequestStatusBadge } from "./RequestParts";
+import { respondToTrip } from "../../lib/data/assignedTrips";
 import { RequestTickets, useRequestTickets } from "./RequestTickets";
 import ModalPortal from "../../components/ModalPortal";
 
@@ -35,6 +36,10 @@ export default function MyRequests({ profileId }: { profileId: string }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
+  // Trips the Travel Desk or Director assigned: accept, or decline with a reason.
+  const [declining, setDeclining] = useState<string | null>(null);
+  const [replies, setReplies] = useState<Record<string, string>>({});
+  const [answering, setAnswering] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -57,6 +62,21 @@ export default function MyRequests({ profileId }: { profileId: string }) {
     rejected: rows.filter((r) => r.status === "rejected").length,
   }), [rows]);
   const shown = filter === "all" ? rows : rows.filter((r) => r.status === filter);
+  const waitingForMe = rows.filter((r) => r.assignment_status === "awaiting" && (r.status === "approved" || r.status === "booked")).length;
+
+  async function answer(id: string, accept: boolean) {
+    setAnswering(id);
+    try {
+      await respondToTrip(id, accept, replies[id]);
+      toast.success(accept ? "Trip accepted. The Travel Desk has been told." : "Trip declined. The Travel Desk has been told.");
+      setDeclining(null);
+      void load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not send your answer.");
+    } finally {
+      setAnswering(null);
+    }
+  }
   // Tickets the Director or Travel Desk uploaded for approved trips.
   const { byRequest } = useRequestTickets(rows);
 
@@ -103,6 +123,13 @@ export default function MyRequests({ profileId }: { profileId: string }) {
       />
       {error && <ErrorNotice message={error} onRetry={load} />}
 
+      {waitingForMe > 0 && (
+        <div className="panel p-4 flex items-start gap-2 text-sm" role="status">
+          <Send size={16} className="mt-0.5 shrink-0" />
+          <span><strong>{waitingForMe === 1 ? "A trip was assigned to you." : `${waitingForMe} trips were assigned to you.`}</strong> Please accept or decline {waitingForMe === 1 ? "it" : "each one"} below.</span>
+        </div>
+      )}
+
       <div className="grid gap-3 grid-cols-3">
         <Stat label="Waiting" value={String(counts.pending)} detail="Not decided yet" />
         <Stat label="Approved" value={String(counts.approved)} detail="Including booked trips" />
@@ -124,13 +151,34 @@ export default function MyRequests({ profileId }: { profileId: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="text-base">{r.origin} → {r.destination}</strong>
                 <span className="text-xs opacity-70">{labelFor(r.travel_type)}</span>
-                <span className="ml-auto"><RequestStatusBadge status={r.status} /></span>
+                <span className="ml-auto flex flex-wrap items-center gap-2"><AssignmentBadge r={r} forEmployee /><RequestStatusBadge status={r.status} /></span>
               </div>
               <RequestDetails r={r} />
               <div className="border-t pt-3 flex flex-wrap items-start gap-3" style={{ borderColor: "var(--line)" }}>
                 <div className="flex-1 min-w-0"><RequestDecision r={r} /></div>
                 {r.status === "pending" && <button type="button" className="table-action table-action-danger" onClick={() => cancel(r.id)}>Cancel request</button>}
               </div>
+              {r.assignment_status === "awaiting" && (r.status === "approved" || r.status === "booked") && (
+                <div className="grid gap-2 md:grid-cols-[1fr_auto] md:items-end border-t pt-3" style={{ borderColor: "var(--line)" }}>
+                  <label className="field m-0">
+                    <span>{declining === r.id ? "Why can't you take this trip? (the Travel Desk will see it)" : "Note for the Travel Desk (optional)"}</span>
+                    <input value={replies[r.id] ?? ""} onChange={(e) => setReplies((c) => ({ ...c, [r.id]: e.target.value }))} maxLength={1000} placeholder={declining === r.id ? "e.g. On leave that week" : "e.g. Please book a window seat"} />
+                  </label>
+                  <div className="flex gap-2">
+                    {declining === r.id ? (
+                      <>
+                        <button type="button" className="button button-ghost" disabled={answering === r.id} onClick={() => setDeclining(null)}>Back</button>
+                        <button type="button" className="button button-primary" disabled={answering === r.id} onClick={() => answer(r.id, false)}><XCircle size={15} /> Decline trip</button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="button button-primary" disabled={answering === r.id} onClick={() => answer(r.id, true)}><CheckCircle2 size={15} /> Accept</button>
+                        <button type="button" className="button button-ghost" disabled={answering === r.id} onClick={() => setDeclining(r.id)}><XCircle size={15} /> Decline</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
               <RequestTickets request={r} docs={byRequest[r.id] ?? []} canUpload={false} />
             </article>
           ))}
