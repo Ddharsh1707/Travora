@@ -242,10 +242,14 @@ export const travelRequestInput = z
     hotel_check_out: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")).transform((v) => (v ? v : null)),
     contact_phone: z.string().trim().regex(/^[0-9+() -]{6,20}$/, "Enter a valid phone number").optional().or(z.literal("")).transform((v) => (v ? v : null)),
     notes: optionalText(2000),
+    // A cab, with a short note of where and when (20261203210000_assign_trip_cab.sql)
+    cab_required: z.boolean().default(false),
+    cab_details: z.string().trim().max(500, "Keep the cab details under 500 characters").optional().transform((v) => (v ? v : null)),
   })
   .refine((v) => !v.return_date || v.return_date >= v.departure_date, { message: "Return date is before the travel date", path: ["return_date"] })
   .refine((v) => !v.hotel_check_in || !v.hotel_check_out || v.hotel_check_out >= v.hotel_check_in, { message: "Hotel check-out is before check-in", path: ["hotel_check_out"] })
-  .transform((v) => (v.hotel_required ? v : { ...v, hotel_city: null, hotel_check_in: null, hotel_check_out: null }));
+  .transform((v) => (v.hotel_required ? v : { ...v, hotel_city: null, hotel_check_in: null, hotel_check_out: null }))
+  .transform((v) => (v.cab_required ? v : { ...v, cab_details: null }));
 
 export type TravelRequestInput = z.input<typeof travelRequestInput>;
 

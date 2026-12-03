@@ -12,7 +12,7 @@ import ModalPortal from "../../components/ModalPortal";
 const BLANK = {
   origin: "", destination: "", departure_date: "", return_date: "", purpose: "", travel_type: "flight", estimated_cost: "",
   project_name: "", preferred_time: "", return_preferred_time: "", hotel_required: false, hotel_city: "", hotel_check_in: "", hotel_check_out: "",
-  contact_phone: "", notes: "",
+  contact_phone: "", notes: "", cab_required: false, cab_details: "",
 };
 type Form = typeof BLANK;
 const FILTERS = [
@@ -234,6 +234,10 @@ export default function MyRequests({ profileId }: { profileId: string }) {
                 <label className="field"><span>Check-in</span><input type="date" value={form.hotel_check_in} onChange={set("hotel_check_in")} /></label>
                 <label className="field"><span>Check-out</span><input type="date" value={form.hotel_check_out} onChange={set("hotel_check_out")} min={form.hotel_check_in || undefined} /></label>
               </div>
+            )}
+            <label className="flex items-center gap-2 text-sm mt-2"><input type="checkbox" checked={form.cab_required} onChange={set("cab_required")} /> I need a cab</label>
+            {form.cab_required && (
+              <label className="field mt-2"><span>Cab details: where and when</span><input value={form.cab_details} onChange={set("cab_details")} maxLength={500} placeholder="e.g. Airport to site office, pick up 7 am on arrival" /></label>
             )}
             <label className="field mt-3"><span>Anything else (seat, meal, ID proof, special needs)</span><textarea value={form.notes} onChange={set("notes")} maxLength={2000} rows={2} /></label>
 
