@@ -33,22 +33,26 @@ function sameSecret(a: string, b: string): boolean {
   return diff === 0;
 }
 
-let appServerPromise: Promise<webpush.ApplicationServer> | null = null;
+// Built on every call (cheap), so a key changed in Supabase secrets is used at
+// once instead of a copy kept by a warm worker.
+async function appServer(): Promise<webpush.ApplicationServer> {
+  const raw = Deno.env.get("VAPID_KEYS_JSON");
+  if (!raw) throw new Error("VAPID_KEYS_JSON is not set");
+  const vapidKeys = await webpush.importVapidKeys(JSON.parse(raw), { extractable: false });
+  return await webpush.ApplicationServer.new({
+    contactInformation: Deno.env.get("VAPID_CONTACT") || "mailto:traveldesk@example.com",
+    vapidKeys,
+  });
+}
 
-function appServer(): Promise<webpush.ApplicationServer> {
-  if (!appServerPromise) {
-    appServerPromise = (async () => {
-      const raw = Deno.env.get("VAPID_KEYS_JSON");
-      if (!raw) throw new Error("VAPID_KEYS_JSON is not set");
-      const vapidKeys = await webpush.importVapidKeys(JSON.parse(raw), { extractable: false });
-      return await webpush.ApplicationServer.new({
-        contactInformation: Deno.env.get("VAPID_CONTACT") || "mailto:traveldesk@example.com",
-        vapidKeys,
-      });
-    })();
-    appServerPromise.catch(() => (appServerPromise = null));
+/** What the push service answered, for the logs (never the message itself). */
+async function describeFailure(e: unknown): Promise<string> {
+  if (e instanceof webpush.PushMessageError) {
+    const body = await e.response.text().catch(() => "");
+    return `push service answered ${e.response.status} ${e.response.statusText} ${body.slice(0, 300)}`.trim();
   }
-  return appServerPromise;
+  if (e instanceof Error) return `${e.name}: ${e.message}`;
+  return String(e);
 }
 
 Deno.serve(async (req) => {
@@ -106,7 +110,7 @@ Deno.serve(async (req) => {
         if (e instanceof webpush.PushMessageError && (e.isGone() || e.response.status === 404)) {
           gone.push(d.id);
         } else {
-          console.error("push failed", e instanceof Error ? e.message : String(e));
+          console.error(`push failed (${new URL(d.endpoint).host}): ${await describeFailure(e)}`);
         }
       }
     }));
