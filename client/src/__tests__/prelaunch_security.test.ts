@@ -47,8 +47,24 @@ describe("AI answers cannot run HTML or leak data through pictures", () => {
 
 describe("Edge Functions check who is calling", () => {
   const fns = fs.readdirSync(path.join(root, "supabase/functions")).filter((d) => !d.startsWith("_") && fs.existsSync(path.join(root, "supabase/functions", d, "index.ts")));
+  // Called only by the database (pg_net) with a shared secret, never by a browser or a person.
+  const serverOnly = ["send-push"];
   test("found the functions", () => assert.ok(fns.length >= 3, fns.join(",")));
-  for (const fn of fns) {
+  for (const fn of serverOnly) {
+    const src = read(`supabase/functions/${fn}/index.ts`);
+    test(`${fn}: checks the shared secret before doing anything, and has no CORS`, () => {
+      const check = src.indexOf("sameSecret(req.headers.get(\"x-push-secret\")");
+      assert.ok(check > 0, "compares the x-push-secret header");
+      assert.match(src, /expected\.length < 32 \|\| !sameSecret\(/, "refuses when the secret is not set");
+      for (const risky of ["req.json()", "adminClient()"]) {
+        const at = src.indexOf(risky, src.indexOf("Deno.serve"));
+        if (at >= 0) assert.ok(at > check, `${risky} must come after the secret check`);
+      }
+      assert.ok(!src.includes("Access-Control-Allow-Origin"), "browsers must not be able to call it");
+      assert.match(src, /req\.method !== "POST"\) return reply\(405/);
+    });
+  }
+  for (const fn of fns.filter((f) => !serverOnly.includes(f))) {
     const src = read(`supabase/functions/${fn}/index.ts`);
     test(`${fn}: verifies the user's token before doing anything`, () => {
       // The Supabase gateway check is off (verify_jwt = false), so each function must do it.
