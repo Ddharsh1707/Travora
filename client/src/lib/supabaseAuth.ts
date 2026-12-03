@@ -1,5 +1,6 @@
 import type { AuthUser, Role } from "./api";
 import { getSupabase, supabaseUrlForDisplay } from "./supabase";
+import { getSiteManagerMe } from "./data/siteManagers";
 
 /**
  * Supabase sign-in for the existing UI.
@@ -38,7 +39,7 @@ function numericIdFor(uuid: string): number {
   return Math.abs(hash) || 1;
 }
 
-export type SupabaseAuthUser = AuthUser & { profileId: string; fullName: string; department?: string | null };
+export type SupabaseAuthUser = AuthUser & { profileId: string; fullName: string; department?: string | null; isSiteManager?: boolean };
 
 export function profileToAuthUser(profile: ProfileRow): SupabaseAuthUser {
   const role = ROLE_MAP[profile.role];
@@ -63,7 +64,10 @@ async function loadMyProfile(): Promise<SupabaseAuthUser> {
     await getSupabase().auth.signOut();
     throw new Error("Your account is not active yet. Ask an administrator to link it to your employee record.");
   }
-  return profileToAuthUser(row);
+  const user = profileToAuthUser(row);
+  // Site managers are employees with a team: they get one extra menu link.
+  if (user.role === "EMPLOYEE") user.isSiteManager = (await getSiteManagerMe()).is_site_manager;
+  return user;
 }
 
 export async function supabaseSignIn(email: string, password: string): Promise<SupabaseAuthUser> {

@@ -34,6 +34,8 @@ const BiReports = lazy(() => import("./BiReports"));
 const EmployeeDocuments = lazy(() => import("./EmployeeDocuments"));
 const BiWorkforce = lazy(() => import("./BiWorkforce"));
 const WorkforceDetail = lazy(() => import("./WorkforceDetail"));
+const SiteManagers = lazy(() => import("./SiteManagers"));
+const SiteTeam = lazy(() => import("./SiteTeam"));
 
 /**
  * Supabase-backed travel screens (Phase 2). These routes only exist when
@@ -80,6 +82,10 @@ const ROUTES: TravelRoute[] = [
   { group: "TRAVEL DESK PORTAL", href: "/travel/expenses/all", label: "Expenses", icon: <Receipt size={16} />, roles: ADMIN },
   { group: "DIRECTOR", href: "/travel/people", label: "Employees", icon: <UsersRound size={16} />, roles: CEO, match: ["/travel/employees"] },
   { group: "TRAVEL DESK PORTAL", href: "/travel/people", label: "Employees", icon: <UsersRound size={16} />, roles: ADMIN, match: ["/travel/employees"] },
+  { group: "DIRECTOR", href: "/travel/site-managers", label: "Site managers", icon: <HardHat size={16} />, roles: CEO },
+  { group: "TRAVEL DESK PORTAL", href: "/travel/site-managers", label: "Site managers", icon: <HardHat size={16} />, roles: ADMIN },
+  // Site managers are employees with a team; the rail adds this link only for them (travelRail).
+  { group: "MY WORKSPACE", href: "/travel/site-team", label: "My site team", icon: <HardHat size={16} />, roles: ["EMPLOYEE"], hiddenFor: ["EMPLOYEE"] },
   // The AI assistant is not in any menu: the floating "Ask Trapple AI" button
   // opens it. The page stays reachable from the chat's full-screen link.
   { group: "DIRECTOR", href: "/travel/assistant", label: "AI assistant", icon: <Bot size={16} />, roles: MANAGERS, hiddenFor: MANAGERS },
@@ -137,6 +143,8 @@ export const travelPageMeta: Record<string, { eyebrow: string; title: string; de
   "/travel/bi/finance": { eyebrow: "Business Intelligence", title: "Financial Intelligence" },
   "/travel/bi/reports": { eyebrow: "Business Intelligence", title: "Download reports" },
   "/travel/bi/workforce": { eyebrow: "Business Intelligence", title: "Temporary Workforce" },
+  "/travel/site-managers": { eyebrow: "Management", title: "Site managers" },
+  "/travel/site-team": { eyebrow: "Site manager", title: "My site team" },
 };
 
 type NavItem = { label: string; href: string; icon: ReactNode; match?: string[] };
@@ -184,7 +192,7 @@ const CATEGORY_RAIL: Record<string, { label: string; icon: ReactNode }> = {
   TRAVEL: { label: "Travel", icon: <Plane size={19} /> },
 };
 
-export function travelRail(role: Role): RailSection[] {
+export function travelRail(role: Role, isSiteManager = false): RailSection[] {
   const keep = (sections: RailSection[]) => sections
     .map((s) => ({
       ...s,
@@ -208,6 +216,7 @@ export function travelRail(role: Role): RailSection[] {
       { key: "people", label: "People", icon: <UsersRound size={19} />, entries: [
         { label: "Manage & logins", href: "/travel/people" },
         { label: "Spend & history", href: "/travel/employees" },
+        { label: "Site managers", href: "/travel/site-managers" },
       ] },
       { key: "uploads", label: "Uploads", icon: <Upload size={19} />, entries: [
         { label: "Upload anything", href: "/travel/import" },
@@ -234,6 +243,7 @@ export function travelRail(role: Role): RailSection[] {
       { key: "requests", label: "Requests", icon: <FileText size={19} />, entries: [{ label: "My travel requests", href: "/travel/requests" }] },
       { key: "history", label: "History", icon: <History size={19} />, entries: [{ label: "My travel history", href: "/travel/my" }] },
       { key: "documents", label: "Tickets", icon: <ScanLine size={19} />, entries: [{ label: "Tickets & documents", href: "/travel/documents" }] },
+      ...(isSiteManager ? [{ key: "site", label: "Site team", icon: <HardHat size={19} />, entries: [{ label: "My site team", href: "/travel/site-team" }] }] : []),
       HELP,
     ]);
   }
@@ -308,6 +318,10 @@ export function TravelPage({ path, user }: { path: string; user: AuthUser }) {
       return canManage ? <BiWorkforce canManage={MANAGERS.includes(user.role)} /> : null;
     case "/travel/bi/reports":
       return OVERSIGHT.includes(user.role) ? <BiReports scopeLabel={biScope} /> : null;
+    case "/travel/site-managers":
+      return isManager ? <SiteManagers isCeo={user.role === "ADMIN"} /> : null;
+    case "/travel/site-team":
+      return user.role === "EMPLOYEE" ? <SiteTeam name={name} /> : null;
     case "/travel/home":
       return <EmployeeHome name={name} profileId={profileId} />;
     case "/travel/expenses":

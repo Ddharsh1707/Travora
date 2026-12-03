@@ -576,7 +576,7 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
   const meta = pageMeta[path] ?? travelPageMeta[path] ?? (path.startsWith("/travel/employees/") ? { eyebrow: "Travel", title: "Employee travel history" } : path.startsWith("/travel/uploads/") ? { eyebrow: "Travel desk", title: "Upload report" } : path.startsWith("/travel/bi/projects/") ? { eyebrow: "Business Intelligence", title: "Project" } : pageMeta["/employee"]);
   useEffect(() => setMobileOpen(false), [location]);
   // Supabase portals use the slim icon rail with fly-out menus.
-  const rail = useMemo(() => (isSupabaseEnabled ? travelRail(role) : []), [role]);
+  const rail = useMemo(() => (isSupabaseEnabled ? travelRail(role, !!(user as { isSiteManager?: boolean }).isSiteManager) : []), [role, user]);
   const useRail = rail.length > 0;
   const railProps = { sections: rail, path, userName: user.username, userCode: user.employeeId || "", roleLabel: roleLabels[role], onLogout };
   if (useRail) {
