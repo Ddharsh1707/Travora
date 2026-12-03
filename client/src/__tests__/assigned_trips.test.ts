@@ -77,6 +77,21 @@ describe("One-time travellers (people not in the employee list)", () => {
   });
 });
 
+describe("A cab on the employee's own request", () => {
+  test("the request form offers it under the hotel, and sends it with the request", async () => {
+    const { travelRequestInput } = await import("../lib/data/travel.ts");
+    const withCab = travelRequestInput.parse({ ...trip, cab_required: true, cab_details: " Airport to site, 7 am " });
+    assert.equal(withCab.cab_required, true);
+    assert.equal(withCab.cab_details, "Airport to site, 7 am");
+    const noCab = travelRequestInput.parse({ ...trip, cab_details: "Airport to site" });
+    assert.equal(noCab.cab_required, false);
+    assert.equal(noCab.cab_details, null);
+    const src = read("client/src/pages/travel/MyRequests.tsx");
+    assert.match(src, /I need a cab/);
+    assert.ok(src.indexOf("I need a hotel") < src.indexOf("I need a cab"), "the cab comes after the hotel");
+  });
+});
+
 describe("Assigned trip words", () => {
   test("each state has a plain label", () => {
     assert.equal(assignmentLabel("awaiting"), "Waiting for the employee");
