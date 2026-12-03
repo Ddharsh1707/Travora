@@ -9,8 +9,10 @@ import {
 } from "../../lib/data/siteManagers";
 import { Empty, ErrorNotice, Loading, PageHeader, Stat, formatDate } from "./common";
 import { ActivityList, DemobDetails, DemobStatusBadge, RouteBadge } from "./SiteParts";
+import { SiteTickets } from "./SiteTickets";
+import { submitTicketSiteRequest, type SiteTrip } from "../../lib/data/ticketSiteTeam";
 
-export type SiteTab = "team" | "requests" | "activity";
+export type SiteTab = "team" | "requests" | "activity" | "tickets";
 type Tab = SiteTab;
 
 /**
@@ -30,6 +32,9 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [requestFor, setRequestFor] = useState<TeamMember[] | null>(null);
+  // A Demobilize or Other request started from a ticket (Tickets tab).
+  const [ticketAction, setTicketAction] = useState<{ member: TeamMember; type: RequestType; trip: string } | null>(null);
+  const [ticketsKey, setTicketsKey] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -59,6 +64,11 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
   const open = requests.filter((r) => r.status === "pending" || r.status === "more_info");
   const needAnswer = requests.filter((r) => r.status === "more_info").length;
   const openRoute = (id: string | null) => (id ? requests.find((r) => r.id === id)?.route : undefined);
+  function startTicketAction(trip: SiteTrip, type: RequestType) {
+    const member = team.find((m) => m.id === trip.employee_id);
+    if (!member) { toast.error(`${trip.employee_name} is no longer on your team.`); return; }
+    setTicketAction({ member, type, trip: trip.travel_request_id });
+  }
 
   if (notManager) {
     return (
@@ -86,7 +96,7 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Site team views">
-        {([["team", "My team"], ["requests", `My requests${needAnswer ? ` (${needAnswer} to answer)` : ""}`], ["activity", "History"]] as const).map(([k, label]) => (
+        {([["team", "My team"], ["tickets", "Tickets"], ["requests", `My requests${needAnswer ? ` (${needAnswer} to answer)` : ""}`], ["activity", "History"]] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`button ${tab === k ? "button-primary" : "button-ghost"}`} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
@@ -120,6 +130,8 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
             )}
           </div>
         </>
+      ) : tab === "tickets" ? (
+        <SiteTickets onAction={startTicketAction} reloadKey={ticketsKey} />
       ) : tab === "requests" ? (
         <MyRequests requests={requests} onChanged={load} />
       ) : (
@@ -131,6 +143,16 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
           members={requestFor}
           onClose={() => setRequestFor(null)}
           onDone={() => { setRequestFor(null); setSelected(new Set()); setTab("requests"); void load(); }}
+        />
+      )}
+
+      {ticketAction && (
+        <RequestDialog
+          members={[ticketAction.member]}
+          initialType={ticketAction.type}
+          travelRequestId={ticketAction.trip}
+          onClose={() => setTicketAction(null)}
+          onDone={() => { setTicketAction(null); setTicketsKey((k) => k + 1); void load(); }}
         />
       )}
     </div>
@@ -198,8 +220,8 @@ const TYPES: Array<{ key: RequestType; title: string; detail: string; icon: type
   { key: "other", title: "Other", detail: "Anything else: type what you need below.", icon: ClipboardList },
 ];
 
-function RequestDialog({ members, onClose, onDone }: { members: TeamMember[]; onClose: () => void; onDone: () => void }) {
-  const [type, setType] = useState<RequestType | "">("");
+function RequestDialog({ members, onClose, onDone, initialType, travelRequestId }: { members: TeamMember[]; onClose: () => void; onDone: () => void; initialType?: RequestType; travelRequestId?: string }) {
+  const [type, setType] = useState<RequestType | "">(initialType ?? "");
   const [route, setRoute] = useState<"director" | "admin_desk" | "">("");
   const ready = !!type && !!route;
   const [label, setLabel] = useState("");
@@ -219,7 +241,10 @@ function RequestDialog({ members, onClose, onDone }: { members: TeamMember[]; on
     if (!route) { setError("Choose where to send it: MD/Director or Travel Desk."); return; }
     setSaving(true); setError("");
     try {
-      const n = await submitSiteRequest(type, label, members.map((m) => ({ employee_id: m.id, reason: reasons[m.id] ?? "" })), route);
+      const items = members.map((m) => ({ employee_id: m.id, reason: reasons[m.id] ?? "" }));
+      const n = travelRequestId
+        ? await submitTicketSiteRequest(type, label, items, route, travelRequestId)
+        : await submitSiteRequest(type, label, items, route);
       toast.success(`${n} request${n === 1 ? "" : "s"} sent to the ${ROUTE_LABEL[route]}.`);
       onDone();
     } catch (err) {
