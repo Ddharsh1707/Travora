@@ -12,7 +12,7 @@ import { Empty, ErrorNotice, Loading, PageHeader, PeopleTabs, Stat } from "./com
 import ModalPortal from "../../components/ModalPortal";
 import { listSitePeople, type SitePerson } from "../../lib/data/siteManagers";
 import { AssignSiteManagerDialog } from "./SiteParts";
-import { listProjectMembers, listProjectNames, setPersonProject } from "../../lib/data/personProjects";
+import { listProjectMembers, setPersonProject } from "../../lib/data/personProjects";
 
 const DANGER = { background: "#dc2626", borderColor: "#dc2626", color: "#fff" };
 
@@ -41,10 +41,8 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
   const siteById = useMemo(() => new Map(sitePeople.map((p) => [p.id, p])), [sitePeople]);
   // The project each person works on (typed in Edit; shown under the project in Project Intelligence).
   const [projectOf, setProjectOf] = useState<Map<string, string>>(new Map());
-  const [projectNames, setProjectNames] = useState<string[]>([]);
   const loadProjects = useCallback(() => {
     listProjectMembers().then((m) => setProjectOf(new Map(m.map((x) => [x.id, x.project_name])))).catch(() => setProjectOf(new Map()));
-    listProjectNames().then(setProjectNames).catch(() => setProjectNames([]));
   }, []);
   useEffect(() => { loadProjects(); }, [loadProjects]);
   useLiveRefresh(["projects"], loadProjects);
@@ -210,7 +208,6 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
         )}
       </div>
 
-      <datalist id="project-options">{projectNames.map((n) => <option key={n} value={n} />)}</datalist>
       {editing && (
         <PersonDialog
           person={editing === "new" ? null : editing}
@@ -269,7 +266,7 @@ function ProjectCell({ person, value, canEdit, onSaved }: { person: Person; valu
       onChange={(e) => setText(e.target.value)}
       onBlur={() => void save()}
       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } if (e.key === "Escape") setText(value); }}
-      list="project-options"
+      autoComplete="off"
       maxLength={200}
       disabled={saving}
       placeholder="Type a project"
