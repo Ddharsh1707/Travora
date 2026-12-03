@@ -78,6 +78,22 @@ export type SitePerson = {
   open_request_status: DemobStatus | null;
 };
 
+/** One person on the permanent Site managers list (site_manager_list()). */
+export type SiteManagerEntry = {
+  id: string;
+  employee_code: string;
+  full_name: string;
+  email: string | null;
+  department: string | null;
+  designation: string | null;
+  has_login: boolean;
+  active: boolean;
+  team_size: number;
+  open_requests: number;
+  added_at: string;
+  added_by_name: string | null;
+};
+
 export type TeamMember = {
   id: string;
   employee_code: string;
@@ -175,6 +191,12 @@ export function canDecide(route: DemobRoute, isDirector: boolean): boolean {
 /** What the request is for: "Demobilization", or the text typed for "Other". */
 export function requestTitle(r: Pick<DemobRequest, "request_type" | "request_label">): string {
   return r.request_type === "other" ? (r.request_label?.trim() || "Other request") : "Demobilization";
+}
+
+/** Who can be picked in an "assign to site manager" box: only people on the Site managers list. */
+export function siteManagerChoices(people: SitePerson[], exclude: string[] = []): SitePerson[] {
+  const skip = new Set(exclude);
+  return people.filter((p) => p.is_site_manager && !skip.has(p.id)).sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
 /** Site managers with their teams, for the overview cards. */
@@ -297,6 +319,13 @@ export async function listSitePeople(): Promise<SitePerson[]> {
   const { data, error } = await getSupabase().rpc("site_manager_people");
   if (error) throw friendlyError(error, "Could not load employees. Has the latest SQL been run in Supabase?");
   return (data ?? []) as SitePerson[];
+}
+
+/** The permanent Site managers list (Travel Desk and Director). */
+export async function listSiteManagers(): Promise<SiteManagerEntry[]> {
+  const { data, error } = await getSupabase().rpc("site_manager_list");
+  if (error) throw friendlyError(error, "Could not load the Site managers list. Has the latest SQL been run in Supabase?");
+  return (data ?? []) as SiteManagerEntry[];
 }
 
 export async function assignToSiteManager(siteManagerId: string, employeeIds: string[]): Promise<number> {

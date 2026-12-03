@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, HelpCircle, Search, UserMinus, UserPlus, Users, X, XCircle } from "lucide-react";
+import { CheckCircle2, HelpCircle, KeyRound, Search, UserMinus, UserPlus, Users, X, XCircle } from "lucide-react";
+import { Link } from "wouter";
 import { toast } from "sonner";
 import ModalPortal from "../../components/ModalPortal";
 import { useLiveRefresh } from "../../lib/data/reports";
 import {
   assignToSiteManager, canDecide, decideDemobilization, filterRequests, groupTeams, listDemobRequests,
-  listSiteActivity, listSitePeople, removeFromSiteTeam, setSiteManager,
-  type DemobDecision, type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity, type SitePerson,
+  listSiteActivity, listSiteManagers, listSitePeople, removeFromSiteTeam, setSiteManager, siteManagerChoices,
+  type DemobDecision, type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity, type SiteManagerEntry, type SitePerson,
 } from "../../lib/data/siteManagers";
 import { Empty, ErrorNotice, Loading, PageHeader, PeopleTabs, Stat, formatDate } from "./common";
 import { ActivityList, DemobDetails, DemobStatusBadge, RouteBadge } from "./SiteParts";
 
-type Tab = "requests" | "teams" | "activity";
+type Tab = "requests" | "list" | "teams" | "activity";
 type PeopleShow = "all" | "assigned" | "unassigned" | "managers";
 
 const STATUS_TABS: Array<[DemobStatus | "open" | "all", string]> = [
@@ -29,14 +30,15 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
   const [people, setPeople] = useState<SitePerson[]>([]);
   const [requests, setRequests] = useState<DemobRequest[]>([]);
   const [activity, setActivity] = useState<SiteActivity[]>([]);
+  const [managers, setManagers] = useState<SiteManagerEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const [p, r, a] = await Promise.all([listSitePeople(), listDemobRequests(), listSiteActivity()]);
-      setPeople(p); setRequests(r); setActivity(a);
+      const [p, r, a, m] = await Promise.all([listSitePeople(), listDemobRequests(), listSiteActivity(), listSiteManagers()]);
+      setPeople(p); setRequests(r); setActivity(a); setManagers(m);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load site managers.");
     } finally {
@@ -69,13 +71,15 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Site manager views">
-        {([["requests", "Site requests"], ["teams", "Teams & assignments"], ["activity", "Activity history"]] as const).map(([k, label]) => (
+        {([["requests", "Site requests"], ["list", "Site managers list"], ["teams", "Teams & assignments"], ["activity", "Activity history"]] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`button ${tab === k ? "button-primary" : "button-ghost"}`} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
 
       {loading ? <div className="panel"><Loading /></div> : tab === "requests" ? (
         <RequestsView requests={requests} isCeo={isCeo} onChanged={load} />
+      ) : tab === "list" ? (
+        <ManagerListView managers={managers} people={people} onChanged={load} />
       ) : tab === "teams" ? (
         <TeamsView people={people} teams={teams} onChanged={load} />
       ) : (
@@ -213,10 +217,6 @@ function TeamsView({ people, teams, onChanged }: { people: SitePerson[]; teams: 
   }
 
   const unassign = (ids: string[]) => run(async () => { await removeFromSiteTeam(ids); setSelected(new Set()); }, ids.length === 1 ? "Removed from the site team." : `${ids.length} employees removed from their site teams.`);
-  const toggleManager = (p: SitePerson) => {
-    if (p.is_site_manager && p.team_size > 0 && !window.confirm(`Remove ${p.full_name} as a site manager? Their ${p.team_size} employee${p.team_size === 1 ? "" : "s"} will have no site manager. Open requests stay with the reviewers.`)) return;
-    void run(() => setSiteManager(p.id, !p.is_site_manager), p.is_site_manager ? `${p.full_name} is no longer a site manager.` : `${p.full_name} is now a site manager. They see “My site team” the next time they sign in.`);
-  };
 
   return (
     <>
@@ -277,7 +277,6 @@ function TeamsView({ people, teams, onChanged }: { people: SitePerson[]; teams: 
                     <td className="whitespace-nowrap"><div className="flex flex-wrap items-center gap-3">
                       <button type="button" className="table-action" disabled={busy} onClick={() => { setSelected(new Set([p.id])); setAssignOpen(true); }}>{p.site_manager_id ? "Change" : "Assign"}</button>
                       {p.site_manager_id && <button type="button" className="table-action table-action-danger" disabled={busy} onClick={() => unassign([p.id])}>Remove</button>}
-                      <button type="button" className={`table-action ${p.is_site_manager ? "table-action-danger" : ""}`} disabled={busy} onClick={() => toggleManager(p)}>{p.is_site_manager ? "Remove as site manager" : "Make site manager"}</button>
                     </div></td>
                   </tr>
                 ))}
@@ -300,11 +299,8 @@ function TeamsView({ people, teams, onChanged }: { people: SitePerson[]; teams: 
 }
 
 function AssignDialog({ people, employees, onClose, onDone }: { people: SitePerson[]; employees: SitePerson[]; onClose: () => void; onDone: () => void }) {
-  const candidates = useMemo(() => {
-    const chosen = new Set(employees.map((e) => e.id));
-    return people.filter((p) => !chosen.has(p.id)).sort((a, b) => Number(b.is_site_manager) - Number(a.is_site_manager) || a.full_name.localeCompare(b.full_name));
-  }, [people, employees]);
-  const [managerId, setManagerId] = useState(candidates.find((c) => c.is_site_manager)?.id ?? "");
+  const candidates = useMemo(() => siteManagerChoices(people, employees.map((e) => e.id)), [people, employees]);
+  const [managerId, setManagerId] = useState(employees.length === 1 && employees[0].site_manager_id ? employees[0].site_manager_id : candidates[0]?.id ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -332,18 +328,138 @@ function AssignDialog({ people, employees, onClose, onDone }: { people: SitePers
         <span className="card-kicker">SITE TEAM</span>
         <h2 id="assign-title">Assign {employees.length === 1 ? employees[0].full_name : `${employees.length} employees`}</h2>
         <p className="text-sm opacity-70 mt-2">{employees.slice(0, 8).map((x) => x.full_name).join(", ")}{employees.length > 8 ? ` and ${employees.length - 8} more` : ""}</p>
-        <label className="field mt-4"><span>Site manager</span>
-          <select value={managerId} onChange={(e) => setManagerId(e.target.value)} required>
-            <option value="">Choose a site manager</option>
-            {candidates.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.employee_code}){c.is_site_manager ? ` · site manager, ${c.team_size} on team` : ""}</option>)}
-          </select>
-          <span className="text-xs opacity-70">Choosing someone who is not a site manager yet makes them one.</span>
-        </label>
+        {candidates.length === 0 ? (
+          <p className="text-sm mt-4">The Site managers list is empty. Add a site manager on the “Site managers list” tab first.</p>
+        ) : (
+          <label className="field mt-4"><span>Site manager</span>
+            <select value={managerId} onChange={(e) => setManagerId(e.target.value)} required>
+              <option value="">Choose from the Site managers list</option>
+              {candidates.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.employee_code}) · {c.team_size} on team</option>)}
+            </select>
+            <span className="text-xs opacity-70">Only people on the Site managers list. Changing or removing an assignment does not change the list.</span>
+          </label>
+        )}
         {moving.length > 0 && <p className="text-xs mt-3" role="note">{moving.length} of them already have a site manager and will move to the new one.</p>}
         {error && <p className="text-sm text-red-600 mt-3" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="button button-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="button button-primary" disabled={saving}>{saving ? "Saving…" : "Assign"}</button>
+          <button type="submit" className="button button-primary" disabled={saving || !candidates.length}>{saving ? "Saving…" : "Assign"}</button>
+        </div>
+      </form>
+    </div></ModalPortal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The permanent Site managers list
+// ---------------------------------------------------------------------------
+function ManagerListView({ managers, people, onChanged }: { managers: SiteManagerEntry[]; people: SitePerson[]; onChanged: () => void }) {
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const shown = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return managers.filter((m) => !term || [m.full_name, m.employee_code, m.department, m.designation, m.email].some((v) => (v ?? "").toLowerCase().includes(term)));
+  }, [managers, q]);
+
+  async function remove(m: SiteManagerEntry) {
+    const team = m.team_size ? ` Their ${m.team_size} employee${m.team_size === 1 ? "" : "s"} will have no site manager until you assign them to someone else.` : "";
+    if (!window.confirm(`Remove ${m.full_name} from the Site managers list? They go back to the Employee portal.${team} Open requests stay with the reviewers.`)) return;
+    setBusy(m.id);
+    try {
+      await setSiteManager(m.id, false);
+      toast.success(`${m.full_name} was removed from the Site managers list.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not remove this site manager.");
+    } finally {
+      setBusy(null);
+      onChanged();
+    }
+  }
+
+  return (
+    <>
+      <div className="panel p-4 flex flex-wrap gap-2 items-center">
+        <div className="search-field flex-1 min-w-[200px] max-w-none"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, ID, department or email" aria-label="Search the Site managers list" maxLength={80} /></div>
+        <button type="button" className="button button-primary" onClick={() => setAdding(true)}><UserPlus size={15} /> Add site manager</button>
+      </div>
+      <div className="panel table-panel">
+        {shown.length === 0 ? <Empty title={managers.length ? "No site managers match" : "No site managers yet"} description={managers.length ? "Change the search." : "Add people to the Site managers list. Then assign employees to them on “Teams & assignments”."} /> : (
+          <div className="responsive-table">
+            <table>
+              <thead><tr><th>Site manager</th><th>Department</th><th>Login</th><th>Team</th><th>On the list since</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                {shown.map((m) => (
+                  <tr key={m.id} className={m.active ? "" : "opacity-60"}>
+                    <td><span className="font-semibold">{m.full_name}</span><div className="table-subline">{m.employee_code}{m.email ? ` · ${m.email}` : ""}</div></td>
+                    <td>{m.department ?? "—"}<div className="table-subline">{m.designation ?? ""}</div></td>
+                    <td>{m.has_login ? <span className="status-badge status-approved"><span className="status-dot" />Has a login</span> : <Link href="/travel/people" className="table-action"><KeyRound size={12} className="inline" /> Create login</Link>}</td>
+                    <td>{m.team_size} employee{m.team_size === 1 ? "" : "s"}{m.open_requests > 0 && <div className="table-subline">{m.open_requests} open request{m.open_requests === 1 ? "" : "s"}</div>}</td>
+                    <td>{formatDate(m.added_at)}{m.added_by_name && <div className="table-subline">by {m.added_by_name}</div>}</td>
+                    <td className="whitespace-nowrap"><button type="button" className="table-action table-action-danger" disabled={busy === m.id} onClick={() => void remove(m)}><UserMinus size={12} className="inline" /> Remove from list</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      {adding && <AddManagerDialog people={people} onClose={() => setAdding(false)} onDone={() => { setAdding(false); onChanged(); }} />}
+    </>
+  );
+}
+
+function AddManagerDialog({ people, onClose, onDone }: { people: SitePerson[]; onClose: () => void; onDone: () => void }) {
+  const [q, setQ] = useState("");
+  const [personId, setPersonId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const choices = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return people
+      .filter((p) => !p.is_site_manager && (!term || [p.full_name, p.employee_code, p.department, p.designation].some((v) => (v ?? "").toLowerCase().includes(term))))
+      .sort((a, b) => a.full_name.localeCompare(b.full_name))
+      .slice(0, 200);
+  }, [people, q]);
+  const person = people.find((p) => p.id === personId);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!personId) { setError("Choose a person."); return; }
+    setSaving(true); setError("");
+    try {
+      await setSiteManager(personId, true);
+      toast.success(`${person?.full_name ?? "This person"} is now on the Site managers list.${person && !person.has_login ? " Create their login on Employees → Manage & logins." : ""}`);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add this site manager.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ModalPortal><div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="add-sm-title">
+      <form className="confirm-dialog max-w-lg w-full text-left max-h-[90vh] overflow-y-auto" onSubmit={submit}>
+        <button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        <span className="card-kicker">SITE MANAGERS LIST</span>
+        <h2 id="add-sm-title">Add a site manager</h2>
+        <p className="text-sm opacity-70 mt-2">They stay on the list until the Travel Desk or the Director removes them, whatever happens to their team. They get the Site manager role and are marked as a permanent employee, so you can create their login.</p>
+        <label className="field mt-4"><span>Find a person</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, ID or department" maxLength={80} />
+        </label>
+        <label className="field mt-3"><span>Person</span>
+          <select value={personId} onChange={(e) => setPersonId(e.target.value)} required>
+            <option value="">{choices.length ? "Choose a person" : "Nobody matches"}</option>
+            {choices.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.employee_code}){p.department ? ` · ${p.department}` : ""}{p.site_manager_name ? ` · on ${p.site_manager_name}'s team` : ""}</option>)}
+          </select>
+          <span className="text-xs opacity-70">The Travel Desk and the Director cannot be site managers.</span>
+        </label>
+        {person?.site_manager_name && <p className="text-xs mt-3" role="note">{person.full_name} is on {person.site_manager_name}'s team. They stay there; you can change that on “Teams & assignments”.</p>}
+        {error && <p className="text-sm text-red-600 mt-3" role="alert">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button button-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="button button-primary" disabled={saving || !personId}>{saving ? "Saving…" : "Add to list"}</button>
         </div>
       </form>
     </div></ModalPortal>

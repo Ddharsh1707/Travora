@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
 import {
-  ROUTE_LABEL, assignSchema, canDecide, decideSchema, describeActivity, filterRequests, groupTeams, requestTitle, siteRequestSchema, submitSchema,
+  ROUTE_LABEL, assignSchema, canDecide, decideSchema, describeActivity, filterRequests, groupTeams, requestTitle, siteManagerChoices, siteRequestSchema, submitSchema,
   type DemobRequest, type SitePerson,
 } from "../lib/data/siteManagers.ts";
 import { ASSIGNABLE_ROLES, DB_ROLE_LABELS } from "../lib/data/expenses.ts";
@@ -117,5 +117,18 @@ describe("Site managers: the role and requests to both reviewers", () => {
   });
   test("search also finds the typed request", () => {
     assert.deepEqual(filterRequests([req({ id: "9", route: "both", request_type: "other", request_label: "Accommodation" })], { q: "accommo" }).map((r) => r.id), ["9"]);
+  });
+});
+
+describe("Site managers: the permanent list", () => {
+  test("only people on the Site managers list can be chosen when assigning", () => {
+    const people = [
+      person(A, "Zara", { is_site_manager: true }),
+      person(B, "Arun", { site_manager_id: A }),
+      person(C, "Bala", { is_site_manager: true, team_size: 0 }),
+    ];
+    assert.deepEqual(siteManagerChoices(people).map((p) => p.full_name), ["Bala", "Zara"]);
+    assert.deepEqual(siteManagerChoices(people, [C]).map((p) => p.full_name), ["Zara"]);
+    assert.deepEqual(siteManagerChoices([person(B, "Arun")]), []);
   });
 });
