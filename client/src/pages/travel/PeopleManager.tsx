@@ -164,7 +164,7 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
         {loading ? <Loading /> : shown.length === 0 ? <Empty title="No employees found" description="Add an employee, or change the search and filter." /> : (
           <div className="responsive-table">
             <table>
-              <thead><tr><th className="w-8"><input type="checkbox" aria-label="Select all employees shown" checked={allPicked} disabled={!deletable.length} onChange={toggleAll} /></th><th>Employee</th><th>Department</th><th>Manager</th><th>Role</th><th>Sign-in</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th className="w-8"><input type="checkbox" aria-label="Select all employees shown" checked={allPicked} disabled={!deletable.length} onChange={toggleAll} /></th><th>Employee</th><th>Department</th><th>Manager</th><th>Project</th><th>Role</th><th>Sign-in</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {shown.map((p) => {
                   const me = p.id === profileId;
@@ -176,8 +176,16 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
                         <Link href={`/travel/employees/${p.id}`} className="font-semibold hover:underline">{p.full_name}</Link>{me && <span className="text-xs opacity-60"> (you)</span>}
                         <div className="table-subline">{p.employee_id}{p.email ? ` · ${p.email}` : ""}</div>
                       </td>
-                      <td>{p.department ?? "—"}<div className="table-subline">{p.designation ?? ""}</div>{projectOf.get(p.id) && <div className="table-subline">Project: {projectOf.get(p.id)}</div>}</td>
+                      <td>{p.department ?? "—"}<div className="table-subline">{p.designation ?? ""}</div></td>
                       <td>{p.manager_name ?? "—"}{siteById.get(p.id)?.site_manager_name && <div className="table-subline">Site manager: {siteById.get(p.id)?.site_manager_name}</div>}{siteById.get(p.id)?.is_site_manager && <div className="table-subline">Site manager of {siteById.get(p.id)?.team_size}</div>}</td>
+                      <td>
+                        <ProjectCell
+                          person={p}
+                          value={projectOf.get(p.id) ?? ""}
+                          canEdit={p.active && (manageable || me)}
+                          onSaved={(name) => { setProjectOf((cur) => { const next = new Map(cur); if (name) next.set(p.id, name); else next.delete(p.id); return next; }); loadProjects(); }}
+                        />
+                      </td>
                       <td>
                         {isCeo ? (
                           <select aria-label={`Role for ${p.full_name}`} value={p.role} disabled={!p.active || me} onChange={(e) => changeRole(p, e.target.value as DbRole)} className="text-sm bg-transparent border rounded-lg px-2 py-1">
@@ -202,14 +210,13 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
         )}
       </div>
 
+      <datalist id="project-options">{projectNames.map((n) => <option key={n} value={n} />)}</datalist>
       {editing && (
         <PersonDialog
           person={editing === "new" ? null : editing}
           people={people}
-          project={editing === "new" ? "" : projectOf.get(editing.id) ?? ""}
-          projectNames={projectNames}
           onClose={() => setEditing(null)}
-          onSaved={(created) => { setEditing(null); void load(); loadProjects(); if (created) setLoginFor(created); }}
+          onSaved={(created) => { setEditing(null); void load(); if (created) setLoginFor(created); }}
         />
       )}
       {loginFor && <LoginDialog person={loginFor} onClose={() => setLoginFor(null)} onDone={() => { void load(); }} />}
@@ -226,7 +233,52 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
   );
 }
 
-function PersonDialog({ person, people, project = "", projectNames = [], onClose, onSaved }: { person: Person | null; people: Person[]; project?: string; projectNames?: string[]; onClose: () => void; onSaved: (created: Person | null) => void }) {
+/**
+ * The project a person works on, typed straight into the table. Saved when the
+ * box is left or Enter is pressed; a new name is added as a project, an empty
+ * box takes them off their project. The name then shows under the project in
+ * Insights → Project Intelligence.
+ */
+function ProjectCell({ person, value, canEdit, onSaved }: { person: Person; value: string; canEdit: boolean; onSaved: (name: string | null) => void }) {
+  const [text, setText] = useState(value);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setText(value); }, [value]);
+
+  async function save() {
+    const next = text.replace(/\s+/g, " ").trim();
+    if (next === value.trim()) { setText(value); return; }
+    setSaving(true);
+    try {
+      const saved = await setPersonProject(person.id, next);
+      onSaved(saved?.name ?? null);
+      setText(saved?.name ?? "");
+      toast.success(saved ? `${person.full_name} is now under ${saved.name}` : `${person.full_name} is no longer on a project`);
+    } catch (err) {
+      setText(value);
+      toast.error(err instanceof Error ? err.message : "Could not save the project.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!canEdit) return <span className="text-sm">{value || "—"}</span>;
+  return (
+    <input
+      aria-label={`Project for ${person.full_name}`}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => void save()}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } if (e.key === "Escape") setText(value); }}
+      list="project-options"
+      maxLength={200}
+      disabled={saving}
+      placeholder="Type a project"
+      className="text-sm bg-transparent border rounded-lg px-2 py-1 min-w-[150px]"
+    />
+  );
+}
+
+function PersonDialog({ person, people, onClose, onSaved }: { person: Person | null; people: Person[]; onClose: () => void; onSaved: (created: Person | null) => void }) {
   const [form, setForm] = useState<Record<string, string>>(() => ({
     employee_id: person?.employee_id ?? "",
     full_name: person?.full_name ?? "",
@@ -235,17 +287,7 @@ function PersonDialog({ person, people, project = "", projectNames = [], onClose
     designation: person?.designation ?? "",
     manager_id: person?.manager_id ?? "",
   }));
-  const [projectName, setProjectName] = useState(project);
-  // Saved after the employee: a new project name is added to the projects.
-  async function saveProject(id: string) {
-    if (projectName.replace(/\s+/g, " ").trim() === project.trim()) return;
-    try {
-      const saved = await setPersonProject(id, projectName);
-      if (saved) toast.success(`${form.full_name || "The employee"} is now under ${saved.name}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "The employee was saved, but the project could not be.");
-    }
-  }
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = (key: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -260,12 +302,10 @@ function PersonDialog({ person, people, project = "", projectNames = [], onClose
       const payload = { ...form, manager_id: form.manager_id || null } as unknown as PersonInput;
       if (person) {
         await updatePerson(person.id, payload);
-        await saveProject(person.id);
         toast.success("Employee updated");
         onSaved(null);
       } else {
         const id = await createPerson(payload);
-        await saveProject(id);
         toast.success("Employee added. Now create their sign-in.");
         onSaved({ id, employee_id: form.employee_id, full_name: form.full_name, email: form.email.toLowerCase(), department: form.department || null,
           designation: form.designation || null, role: "employee", manager_id: form.manager_id || null, manager_name: null, active: true, has_login: false, created_at: "" });
@@ -293,10 +333,6 @@ function PersonDialog({ person, people, project = "", projectNames = [], onClose
           <label className="field"><span>Department</span><input value={form.department} onChange={set("department")} maxLength={120} list="department-options" /></label>
           <datalist id="department-options">{departments.map((d) => <option key={d} value={d} />)}</datalist>
           <label className="field"><span>Designation</span><input value={form.designation} onChange={set("designation")} maxLength={120} /></label>
-          <label className="field sm:col-span-2"><span>Project they work on (type a name; a new name is added as a project)</span>
-            <input value={projectName} onChange={(e) => setProjectName(e.target.value)} maxLength={200} list="project-options" placeholder="e.g. Paradip Terminal" />
-          </label>
-          <datalist id="project-options">{projectNames.map((n) => <option key={n} value={n} />)}</datalist>
           <label className="field sm:col-span-2"><span>Reports to (approves their travel)</span>
             <select value={form.manager_id} onChange={set("manager_id")}>
               <option value="">No manager</option>

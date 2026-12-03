@@ -25,12 +25,19 @@ describe("People under a project", () => {
 });
 
 describe("Setting a project on Manage & logins", () => {
-  test("the employee form has a typeable project box with suggestions, saved after the employee", () => {
+  test("the table has a Project column between Manager and Role, typed in place with suggestions", () => {
     const src = read("client/src/pages/travel/PeopleManager.tsx");
+    assert.match(src, /<th>Manager<\/th><th>Project<\/th><th>Role<\/th>/);
+    assert.match(src, /<ProjectCell/);
     assert.match(src, /list="project-options"/);
-    assert.match(src, /await saveProject\(person\.id\)/);
-    assert.match(src, /await saveProject\(id\)/);
-    assert.match(src, /Project: \{projectOf\.get\(p\.id\)\}/);
+    assert.match(src, /setPersonProject\(person\.id, next\)/);
+  });
+  test("the Add / Edit form no longer has a project box", () => {
+    const src = read("client/src/pages/travel/PeopleManager.tsx");
+    const dialog = src.slice(src.indexOf("function PersonDialog"));
+    assert.ok(!dialog.includes("project-options"));
+    assert.ok(!dialog.includes("saveProject"));
+    assert.ok(!src.includes("Project: {projectOf"), "no Project line under the department");
   });
   test("the people show under the project in Project Intelligence and on its page", () => {
     assert.match(read("client/src/pages/travel/BiProjects.tsx"), /People on this project:/);
