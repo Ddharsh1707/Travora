@@ -90,7 +90,7 @@ export function TravelHistoryDialog({ employeeId, employeeName, onClose }: { emp
 
   return (
     <ModalPortal><div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="travel-history-title">
-      <div className="confirm-dialog max-w-4xl w-full text-left max-h-[90vh] overflow-y-auto">
+      <div className="confirm-dialog w-full text-left max-h-[90vh] overflow-y-auto" style={{ width: "min(960px, 100%)", maxWidth: "min(960px, 100%)" }}>
         <button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         <span className="card-kicker">TRAVEL HISTORY</span>
         <h2 id="travel-history-title">{employeeName}</h2>
