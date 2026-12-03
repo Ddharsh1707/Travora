@@ -10,6 +10,7 @@ import { listAllRequests, type TravelRequest } from "../../lib/data/travel";
 import { groupSheetProjects, projectHref, type SheetProject } from "../../lib/projectTeamReport";
 import { Empty, ErrorNotice, Loading, PageHeader, formatDate, formatMoney, routeLabel } from "./common";
 import { useRequestTickets } from "./RequestTickets";
+import { SiteRequestsNotice } from "./SiteParts";
 
 const PRESETS: Array<[Exclude<RangePreset, "custom">, string]> = [
   ["last_12_months", "Last 12 months"],
@@ -118,6 +119,7 @@ export default function CeoDashboard({ name, profileId, isCeo = true }: { name: 
         }
       />
       {error && <ErrorNotice message={error} onRetry={load} />}
+      <SiteRequestsNotice isCeo={isCeo} />
       {!dash && !error ? <Loading /> : dash && (
         <>
           <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
