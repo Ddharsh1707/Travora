@@ -52,12 +52,16 @@ select smt.throws($$select public.site_manager_assign('82000000-0000-0000-0000-0
   array['82000000-0000-0000-0000-0000000000e1']::uuid[])$$, 'director: Travel Desk cannot be a site manager');
 select smt.throws($$select public.site_manager_assign('82000000-0000-0000-0000-0000000000b1',
   array['82000000-0000-0000-0000-0000000000b1']::uuid[])$$, 'director: site manager not on own team');
+select smt.throws($$select public.site_manager_assign('82000000-0000-0000-0000-0000000000b1',
+  array['82000000-0000-0000-0000-0000000000e1']::uuid[])$$, 'director: only someone on the Site managers list can get a team');
+select public.site_manager_set('82000000-0000-0000-0000-0000000000b1', true);
+select smt.ok((select count(*) = 1 from public.site_managers), 'director: adds a person to the Site managers list');
 select smt.ok(public.site_manager_assign('82000000-0000-0000-0000-0000000000b1',
   array['82000000-0000-0000-0000-0000000000e1', '82000000-0000-0000-0000-0000000000e2']::uuid[]) = 2,
   'director: two employees assigned');
-select smt.ok((select count(*) = 1 from public.site_managers), 'director: choosing a site manager makes them one');
 
 select smt.login('92000000-0000-0000-0000-0000000000c1');
+select public.site_manager_set('82000000-0000-0000-0000-0000000000b2', true);
 select smt.ok(public.site_manager_assign('82000000-0000-0000-0000-0000000000b2',
   array['82000000-0000-0000-0000-0000000000e3']::uuid[]) = 1, 'travel desk: can assign too');
 select smt.ok((select count(*) = 3 from public.site_manager_assignments), 'travel desk: sees every assignment');

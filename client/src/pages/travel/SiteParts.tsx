@@ -5,7 +5,7 @@ import { ArrowRight, CheckCircle2, Clock3, HardHat, HelpCircle, Send, Undo2, Use
 import ModalPortal from "../../components/ModalPortal";
 import { useLiveRefresh } from "../../lib/data/reports";
 import {
-  ROUTE_LABEL, STATUS_LABEL, STATUS_TONE, assignToSiteManager, describeActivity, requestTitle, listDemobRequests, listSitePeople, removeFromSiteTeam,
+  ROUTE_LABEL, STATUS_LABEL, STATUS_TONE, assignToSiteManager, describeActivity, requestTitle, siteManagerChoices, listDemobRequests, listSitePeople, removeFromSiteTeam,
   type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity, type SitePerson,
 } from "../../lib/data/siteManagers";
 import { Empty, Loading, formatDate } from "./common";
@@ -138,9 +138,7 @@ export function AssignSiteManagerDialog({ employeeId, employeeName, people: give
   }, [given]);
 
   const me = people?.find((p) => p.id === employeeId) ?? null;
-  const candidates = useMemo(() => (people ?? [])
-    .filter((p) => p.id !== employeeId)
-    .sort((a, b) => Number(b.is_site_manager) - Number(a.is_site_manager) || a.full_name.localeCompare(b.full_name)), [people, employeeId]);
+  const candidates = useMemo(() => siteManagerChoices(people ?? [], [employeeId]), [people, employeeId]);
   const [managerId, setManagerId] = useState("");
   useEffect(() => { if (me?.site_manager_id) setManagerId(me.site_manager_id); }, [me?.site_manager_id]);
   const [saving, setSaving] = useState(false);
@@ -185,13 +183,17 @@ export function AssignSiteManagerDialog({ employeeId, employeeName, people: give
         ) : (
           <>
             <p className="text-sm opacity-70 mt-2">{me.site_manager_name ? `Current site manager: ${me.site_manager_name}${me.assigned_at ? ` (since ${formatDate(me.assigned_at)})` : ""}.` : "No site manager yet."}</p>
-            <label className="field mt-4"><span>Site manager</span>
-              <select value={managerId} onChange={(e) => setManagerId(e.target.value)} required>
-                <option value="">Choose a site manager</option>
-                {candidates.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.employee_code}){c.is_site_manager ? ` · site manager, ${c.team_size} on team` : ""}</option>)}
-              </select>
-              <span className="text-xs opacity-70">Choosing someone who is not a site manager yet makes them one.</span>
-            </label>
+            {candidates.length === 0 ? (
+              <p className="text-sm mt-4">The Site managers list is empty. <Link href="/travel/site-managers" className="underline">Add a site manager to the list</Link> first.</p>
+            ) : (
+              <label className="field mt-4"><span>Site manager</span>
+                <select value={managerId} onChange={(e) => setManagerId(e.target.value)} required>
+                  <option value="">Choose from the Site managers list</option>
+                  {candidates.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.employee_code}) · {c.team_size} on team</option>)}
+                </select>
+                <span className="text-xs opacity-70">Only people on the Site managers list. Changing or removing this assignment does not change the list.</span>
+              </label>
+            )}
           </>
         )}
         {error && <p className="text-sm text-red-600 mt-3" role="alert">{error}</p>}
