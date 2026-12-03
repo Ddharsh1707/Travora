@@ -102,6 +102,7 @@ export function RequestDetails({ r }: { r: TravelRequest }) {
         <div key={k} className="flex gap-2 min-w-0"><span className="opacity-60 w-28 shrink-0">{k}</span><span className="min-w-0 break-words">{v}</span></div>
       ))}
       <div className="sm:col-span-2 flex gap-2 min-w-0"><span className="opacity-60 w-28 shrink-0">Purpose</span><span className="min-w-0 whitespace-pre-wrap break-words">{r.purpose}</span></div>
+      {r.cab_required && <div className="sm:col-span-2 flex gap-2 min-w-0"><span className="opacity-60 w-28 shrink-0">Cab</span><span className="min-w-0 whitespace-pre-wrap break-words">{r.cab_details || "Needed"}</span></div>}
       {r.notes && <div className="sm:col-span-2 flex gap-2 min-w-0"><span className="opacity-60 w-28 shrink-0">Notes</span><span className="min-w-0 whitespace-pre-wrap break-words">{r.notes}</span></div>}
     </div>
   );

@@ -23,20 +23,32 @@ const replyInput = (accept: boolean) =>
     .max(1000, "Keep your note under 1,000 characters")
     .refine((v) => accept || v.length >= 3, "Please tell the Travel Desk why you are declining");
 
+/** A cab with a short note of where and when (20261203210000_assign_trip_cab.sql). */
+const cabInput = z
+  .object({
+    cab_required: z.boolean().default(false),
+    cab_details: z.string().trim().max(500, "Keep the cab details under 500 characters").optional(),
+  })
+  .transform((c) => ({ cab_required: c.cab_required, cab_details: c.cab_required && c.cab_details ? c.cab_details : null }));
+
+export type AssignedTripInput = TravelRequestInput & { cab_required?: boolean; cab_details?: string };
+
 /** Checks the people and the trip. Returns what assign_trip() is sent, or throws a readable error. */
-export function prepareAssignment(employeeIds: string[], trip: TravelRequestInput): { p_employees: string[]; p_trip: Record<string, unknown> } {
+export function prepareAssignment(employeeIds: string[], trip: AssignedTripInput): { p_employees: string[]; p_trip: Record<string, unknown> } {
   const people = peopleInput.safeParse(employeeIds);
   if (!people.success) throw new Error(people.error.issues[0]?.message ?? "Choose at least one employee");
   const parsed = travelRequestInput.safeParse(trip);
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Some trip details are not valid.");
+  const cab = cabInput.safeParse({ cab_required: trip.cab_required ?? false, cab_details: trip.cab_details });
+  if (!cab.success) throw new Error(cab.error.issues[0]?.message ?? "Please check the cab details.");
   const t = parsed.data;
   return {
     p_employees: people.data,
-    p_trip: { ...t, estimated_cost: t.estimated_cost ?? null },
+    p_trip: { ...t, estimated_cost: t.estimated_cost ?? null, ...cab.data },
   };
 }
 
-export async function assignTrip(employeeIds: string[], trip: TravelRequestInput): Promise<number> {
+export async function assignTrip(employeeIds: string[], trip: AssignedTripInput): Promise<number> {
   const args = prepareAssignment(employeeIds, trip);
   const { data, error } = await getSupabase().rpc("assign_trip", args);
   if (error) throw friendlyError(error, "Could not assign the trip. Has the latest SQL been run in Supabase?");

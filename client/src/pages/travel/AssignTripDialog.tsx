@@ -9,6 +9,7 @@ import { labelFor } from "./common";
 const BLANK = {
   origin: "", destination: "", departure_date: "", return_date: "", purpose: "", travel_type: "flight", estimated_cost: "",
   project_name: "", preferred_time: "", return_preferred_time: "", hotel_required: false, hotel_city: "", hotel_check_in: "", hotel_check_out: "",
+  cab_required: false, cab_details: "",
   notes: "",
 };
 type Form = typeof BLANK;
@@ -149,6 +150,10 @@ export function AssignTripDialog({ profileId, onClose, onSaved }: { profileId: s
             <label className="field"><span>Check-in</span><input type="date" value={form.hotel_check_in} onChange={set("hotel_check_in")} /></label>
             <label className="field"><span>Check-out</span><input type="date" value={form.hotel_check_out} onChange={set("hotel_check_out")} min={form.hotel_check_in || undefined} /></label>
           </div>
+        )}
+        <label className="flex items-center gap-2 text-sm mt-2"><input type="checkbox" checked={form.cab_required} onChange={set("cab_required")} /> A cab is needed</label>
+        {form.cab_required && (
+          <label className="field mt-2"><span>Cab details: where and when</span><input value={form.cab_details} onChange={set("cab_details")} maxLength={500} placeholder="e.g. Airport to site office, pick up 7 am on arrival" /></label>
         )}
         <label className="field mt-3"><span>Note for the employees (optional)</span><textarea value={form.notes} onChange={set("notes")} maxLength={2000} rows={2} placeholder="e.g. Report to the site office on arrival" /></label>
 

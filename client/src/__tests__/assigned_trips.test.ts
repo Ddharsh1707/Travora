@@ -26,6 +26,15 @@ describe("Assigning a trip: checks before it is sent", () => {
     assert.throws(() => prepareAssignment([A], { ...trip, purpose: "" }), /purpose/);
     assert.throws(() => prepareAssignment([A], { ...trip, return_date: "2026-12-10" }), /Return date is before/);
   });
+  test("a cab is sent with its details; details are dropped when no cab is needed", () => {
+    const withCab = prepareAssignment([A], { ...trip, cab_required: true, cab_details: " Airport to site, 7 am " });
+    assert.equal(withCab.p_trip.cab_required, true);
+    assert.equal(withCab.p_trip.cab_details, "Airport to site, 7 am");
+    const noCab = prepareAssignment([A], { ...trip, cab_required: false, cab_details: "Airport to site" });
+    assert.equal(noCab.p_trip.cab_required, false);
+    assert.equal(noCab.p_trip.cab_details, null);
+    assert.throws(() => prepareAssignment([A], { ...trip, cab_required: true, cab_details: "x".repeat(501) }), /under 500/);
+  });
   test("hotel details are dropped when no hotel is needed", () => {
     const out = prepareAssignment([A], { ...trip, hotel_required: false, hotel_city: "Paradip" });
     assert.equal(out.p_trip.hotel_city, null);

@@ -80,6 +80,8 @@ export type TravelRequest = {
   assignment_status?: "awaiting" | "accepted" | "declined" | null;
   assignment_reply?: string | null;
   assignment_replied_at?: string | null;
+  cab_required?: boolean;
+  cab_details?: string | null;
   employee?: { full_name: string; employee_id: string; department: string | null; role?: string | null } | null;
   approver?: { full_name: string } | null;
 };
