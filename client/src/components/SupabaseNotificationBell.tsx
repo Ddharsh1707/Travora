@@ -26,7 +26,8 @@ import { canPromptInstall, isInstalledApp, onInstallAvailabilityChange, promptIn
 
 // Colour family per kind, reusing the original bell's classes.
 function toneClass(kind: string): string {
-  if (/rejected|cancelled/.test(kind)) return "notification-type-request_rejected";
+  if (/rejected|cancelled|trip_declined/.test(kind)) return "notification-type-request_rejected";
+  if (kind === "trip_accepted") return "notification-type-request_approved";
   if (/approved|booking_created|ticket_sent|reimbursed/.test(kind)) return "notification-type-request_approved";
   return "";
 }
@@ -35,7 +36,9 @@ function kindIcon(kind: string): ReactNode {
   if (kind.startsWith("expense")) return <Receipt size={14} />;
   if (kind === "ticket_sent") return <Ticket size={14} />;
   if (kind === "document_received") return <FileText size={14} />;
-  if (kind === "booking_created") return <Plane size={14} />;
+  if (kind === "booking_created" || kind === "trip_assigned") return <Plane size={14} />;
+  if (kind === "trip_accepted") return <CheckCircle2 size={14} />;
+  if (kind === "trip_declined") return <XCircle size={14} />;
   if (/rejected|cancelled/.test(kind)) return <XCircle size={14} />;
   if (/approved/.test(kind)) return <CheckCircle2 size={14} />;
   if (kind === "request_submitted") return <Users size={14} />;

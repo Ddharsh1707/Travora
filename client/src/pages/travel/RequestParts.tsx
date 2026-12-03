@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock3, Plane, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, Plane, Send, XCircle } from "lucide-react";
 import { TIME_LABEL, decidedByLabel, type TravelRequest } from "../../lib/data/travel";
 import { formatDate, formatMoney, labelFor } from "./common";
 
@@ -23,6 +23,16 @@ export function RequestStatusBadge({ status }: { status: string }) {
   return <span className={`status-badge status-${TONE[status] ?? "pending-approval"}`}><span className="status-dot" />{WORD[status] ?? status}</span>;
 }
 
+const ASSIGN_TONE: Record<string, string> = { awaiting: "pending-approval", accepted: "approved", declined: "rejected" };
+
+/** For a trip the Travel Desk or Director assigned: has the employee answered yet? */
+export function AssignmentBadge({ r, forEmployee = false }: { r: TravelRequest; forEmployee?: boolean }) {
+  const s = r.assignment_status;
+  if (!s) return null;
+  const word = s === "awaiting" ? (forEmployee ? "Needs your answer" : "Waiting for the employee") : s === "accepted" ? "Accepted" : "Declined";
+  return <span className={`status-badge status-${ASSIGN_TONE[s]}`}><span className="status-dot" />{word}</span>;
+}
+
 function when(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -40,16 +50,34 @@ export function RequestDecision({ r, forEmployee = true }: { r: TravelRequest; f
       </div>
     );
   }
+  if (r.status === "cancelled" && r.assignment_status === "declined") {
+    return (
+      <div className="grid gap-1 text-sm">
+        <div className="flex items-start gap-2">
+          <XCircle size={16} className="mt-0.5 shrink-0 text-red-600" />
+          <span><strong>{forEmployee ? "You declined this trip" : "The employee declined this trip"}</strong>{r.assignment_replied_at ? ` on ${when(r.assignment_replied_at)}` : ""}</span>
+        </div>
+        {r.assignment_reply && <div className="text-sm pl-6 whitespace-pre-wrap break-words">“{r.assignment_reply}”</div>}
+      </div>
+    );
+  }
   if (r.status === "cancelled") return <div className="text-sm opacity-70">{forEmployee ? "You cancelled this request." : "The employee cancelled this request."}</div>;
   const ok = r.status !== "rejected";
   const who = r.decided_by_name ? `${r.decided_by_name}${r.decided_by_role ? ` (${decidedByLabel(r.decided_by_role)})` : ""}` : r.approver?.full_name ?? "the approver";
+  const assigned = !!r.assignment_status;
   return (
     <div className="grid gap-1 text-sm">
       <div className="flex items-start gap-2">
-        {ok ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-green-600" /> : <XCircle size={16} className="mt-0.5 shrink-0 text-red-600" />}
-        <span><strong>{ok ? "Approved" : "Rejected"}</strong> by {who}{r.decided_at ? ` on ${when(r.decided_at)}` : ""}</span>
+        {assigned ? <Send size={16} className="mt-0.5 shrink-0 text-green-600" /> : ok ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-green-600" /> : <XCircle size={16} className="mt-0.5 shrink-0 text-red-600" />}
+        <span><strong>{assigned ? "Trip assigned" : ok ? "Approved" : "Rejected"}</strong> by {who}{r.decided_at ? ` on ${when(r.decided_at)}` : ""}</span>
       </div>
       {r.decision_comment && <div className="text-sm pl-6 whitespace-pre-wrap break-words">“{r.decision_comment}”</div>}
+      {r.assignment_status === "awaiting" && (
+        <div className="pl-6 text-xs opacity-70">{forEmployee ? "Please accept or decline it below." : "Waiting for the employee to accept or decline."}</div>
+      )}
+      {r.assignment_status === "accepted" && (
+        <div className="pl-6 text-sm">{forEmployee ? "You accepted it" : "The employee accepted it"}{r.assignment_replied_at ? ` on ${when(r.assignment_replied_at)}` : ""}{r.assignment_reply ? `: “${r.assignment_reply}”` : "."}</div>
+      )}
       {r.status === "booked" && <div className="flex items-center gap-2 pl-6 text-sm"><Plane size={14} /> {forEmployee ? "Your trip is booked. The ticket is in your travel history." : "Booked. The trip is in the employee's travel history."}</div>}
       {forEmployee && r.status === "approved" && <div className="pl-6 text-xs opacity-70">The Travel Desk will book it and the ticket will appear in your travel history.</div>}
     </div>

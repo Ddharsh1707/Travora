@@ -1,0 +1,59 @@
+import { z } from "zod";
+import { getSupabase } from "../supabase";
+import { friendlyError, travelRequestInput, type TravelRequestInput } from "./travel";
+
+/**
+ * Trips the Travel Desk or the Director assign to employees
+ * (20261203190000_assigned_trips.sql). Each person gets their own request,
+ * already approved, and accepts or declines it from My travel requests.
+ */
+
+export const MAX_PEOPLE_PER_ASSIGNMENT = 200;
+
+const peopleInput = z
+  .array(z.string().uuid())
+  .min(1, "Choose at least one employee")
+  .max(MAX_PEOPLE_PER_ASSIGNMENT, `Choose at most ${MAX_PEOPLE_PER_ASSIGNMENT} people at a time`)
+  .transform((ids) => Array.from(new Set(ids)));
+
+const replyInput = (accept: boolean) =>
+  z
+    .string()
+    .trim()
+    .max(1000, "Keep your note under 1,000 characters")
+    .refine((v) => accept || v.length >= 3, "Please tell the Travel Desk why you are declining");
+
+/** Checks the people and the trip. Returns what assign_trip() is sent, or throws a readable error. */
+export function prepareAssignment(employeeIds: string[], trip: TravelRequestInput): { p_employees: string[]; p_trip: Record<string, unknown> } {
+  const people = peopleInput.safeParse(employeeIds);
+  if (!people.success) throw new Error(people.error.issues[0]?.message ?? "Choose at least one employee");
+  const parsed = travelRequestInput.safeParse(trip);
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Some trip details are not valid.");
+  const t = parsed.data;
+  return {
+    p_employees: people.data,
+    p_trip: { ...t, estimated_cost: t.estimated_cost ?? null },
+  };
+}
+
+export async function assignTrip(employeeIds: string[], trip: TravelRequestInput): Promise<number> {
+  const args = prepareAssignment(employeeIds, trip);
+  const { data, error } = await getSupabase().rpc("assign_trip", args);
+  if (error) throw friendlyError(error, "Could not assign the trip. Has the latest SQL been run in Supabase?");
+  return Number(data ?? 0);
+}
+
+export async function respondToTrip(requestId: string, accept: boolean, reply?: string): Promise<void> {
+  const note = replyInput(accept).safeParse(reply ?? "");
+  if (!note.success) throw new Error(note.error.issues[0]?.message ?? "Please check your note.");
+  const { error } = await getSupabase().rpc("respond_to_trip", { p_request: requestId, p_accept: accept, p_reply: note.data || null });
+  if (error) throw friendlyError(error, accept ? "Could not accept the trip." : "Could not decline the trip.");
+}
+
+/** Words for the assignment state, for badges and lists. */
+export function assignmentLabel(status: string | null | undefined): string {
+  if (status === "awaiting") return "Waiting for the employee";
+  if (status === "accepted") return "Accepted by the employee";
+  if (status === "declined") return "Declined by the employee";
+  return "";
+}
