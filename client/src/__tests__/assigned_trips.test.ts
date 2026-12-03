@@ -60,6 +60,14 @@ describe("One-time travellers (people not in the employee list)", () => {
     const many = Array.from({ length: MAX_PEOPLE_PER_ASSIGNMENT }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
     assert.throws(() => prepareAssignment(many, trip, [{ name: "One More" }]), /at most 200/);
   });
+  test("a name typed but not added still counts when the trip is assigned", () => {
+    const src = read("client/src/pages/travel/AssignTripDialog.tsx");
+    assert.match(src, /const allGuests = typedName \? \[\.\.\.guests, \{ name: guestName, phone: guestPhone \}\] : guests;/);
+    assert.match(src, /disabled=\{saving \|\| travellers === 0\}/);
+  });
+  test("an old database says what to do instead of a vague error", () => {
+    assert.match(read("client/src/lib/data/assignedTrips.ts"), /throw new Error\(OLD_DATABASE\)/);
+  });
   test("the database makes them temporary workers with no login, not asked to accept", () => {
     const sql = read("supabase/migrations/20261203220000_one_time_travellers.sql");
     assert.match(sql, /'temporary_worker', 'verified', 'manual'/);
