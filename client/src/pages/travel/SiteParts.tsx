@@ -115,7 +115,7 @@ export function SiteRequestsNotice({ isCeo }: { isCeo: boolean }) {
       <HardHat size={18} className="shrink-0" style={{ color: "var(--saffron)" }} />
       <span className="flex-1 min-w-0 text-sm">
         <strong>{mine.length} site request{mine.length === 1 ? "" : "s"} waiting for your review</strong>
-        {other > 0 && <span className="opacity-70"> · {other} more sent to the {isCeo ? "Admin Desk" : "MD/Director"}</span>}
+        {other > 0 && <span className="opacity-70"> · {other} more sent to the {isCeo ? ROUTE_LABEL.admin_desk : ROUTE_LABEL.director}</span>}
       </span>
       <span className="text-xs underline flex items-center gap-1">Review <ArrowRight size={13} /></span>
     </Link>

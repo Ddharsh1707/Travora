@@ -11,9 +11,9 @@ import { friendlyError } from "./travel";
  * A request is only a request: nobody is switched off by it. Every check is
  * done again in the database; the checks here only give clear messages.
  *
- * Since 20261203140100 "Site manager" is also a role with its own portal, and
- * new requests (demobilization or "other") go to both the Travel Desk and the
- * MD/Director (route "both"); either can decide. Older requests keep their route.
+ * Since 20261203140100 "Site manager" is also a role with its own portal.
+ * Since 20261203180000 a demobilization goes to the team the site manager
+ * picks (MD/Director or Travel Desk); an "Other" request goes to both.
  */
 
 export type DemobRoute = "admin_desk" | "director" | "both";
@@ -22,7 +22,7 @@ export type DemobStatus = "pending" | "more_info" | "approved" | "rejected" | "w
 export type DemobDecision = "approved" | "rejected" | "more_info";
 
 export const ROUTE_LABEL: Record<DemobRoute, string> = {
-  admin_desk: "Admin Desk",
+  admin_desk: "Travel Desk",
   director: "MD/Director",
   both: "Travel Desk and MD/Director",
 };
@@ -156,11 +156,16 @@ export const submitSchema = z.object({
   })).min(1, "Choose at least one employee.").max(200, "Send at most 200 requests at a time."),
 });
 
+/** Where a site manager can send a request (demobilization or other), in the order shown. */
+export const DEMOB_DESTINATIONS: Array<"director" | "admin_desk"> = ["director", "admin_desk"];
+
 export const siteRequestSchema = z.object({
   type: z.enum(["demobilization", "other"], { message: "Choose the type of request." }),
   label: z.string().trim().max(120, "Please keep the request type under 120 characters.").optional(),
+  route: z.enum(["director", "admin_desk"], { message: "Choose where to send it: MD/Director or Travel Desk." }),
   items: submitSchema.shape.items,
-}).refine((v) => v.type !== "other" || (v.label ?? "").length >= 2, { message: "Type what the request is about.", path: ["label"] });
+})
+  .refine((v) => v.type !== "other" || (v.label ?? "").length >= 2, { message: "Type what the request is about.", path: ["label"] });
 
 export const assignSchema = z.object({
   siteManagerId: uuid,
@@ -186,6 +191,11 @@ function check<T>(schema: z.ZodType<T>, value: unknown): T {
 /** Can this reviewer decide this request? Both or Admin Desk: Travel Desk or Director. MD/Director: Director only. */
 export function canDecide(route: DemobRoute, isDirector: boolean): boolean {
   return route !== "director" || isDirector;
+}
+
+/** Was this request sent to this reviewer's team? (Both, or their own destination.) */
+export function isRoutedTo(route: DemobRoute, isDirector: boolean): boolean {
+  return route === "both" || route === (isDirector ? "director" : "admin_desk");
 }
 
 /** What the request is for: "Demobilization", or the text typed for "Other". */
@@ -288,13 +298,14 @@ export async function submitDemobilization(route: DemobRoute, items: Array<{ emp
   return Number(data) || 0;
 }
 
-/** Sends one request per employee to both the Travel Desk and the MD/Director. */
-export async function submitSiteRequest(type: RequestType, label: string, items: Array<{ employee_id: string; reason: string }>): Promise<number> {
-  const input = check(siteRequestSchema, { type, label, items });
+/** One request per employee, sent only to the team the site manager chose. */
+export async function submitSiteRequest(type: RequestType, label: string, items: Array<{ employee_id: string; reason: string }>, route: "director" | "admin_desk"): Promise<number> {
+  const input = check(siteRequestSchema, { type, label, items, route });
   const { data, error } = await getSupabase().rpc("site_request_submit", {
     p_type: input.type,
     p_label: input.type === "other" ? input.label : null,
     p_items: input.items,
+    p_route: input.route,
   });
   if (error) throw friendlyError(error, "Could not send the request. Has the latest SQL been run in Supabase?");
   return Number(data) || 0;

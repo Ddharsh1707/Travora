@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ClipboardList, Search, Send, UserMinus, Undo2, X } from "lucide-react";
+import { Building2, ClipboardList, Crown, Search, Send, UserMinus, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import ModalPortal from "../../components/ModalPortal";
 import { useLiveRefresh } from "../../lib/data/reports";
 import {
-  ROUTE_LABEL, filterRequests, getSiteTeam, listDemobRequests, listSiteActivity, replyDemobilization, requestTitle, submitSiteRequest, withdrawDemobilization,
+  DEMOB_DESTINATIONS, ROUTE_LABEL, filterRequests, getSiteTeam, listDemobRequests, listSiteActivity, replyDemobilization, requestTitle, submitSiteRequest, withdrawDemobilization,
   type DemobRequest, type DemobStatus, type RequestType, type SiteActivity, type TeamMember,
 } from "../../lib/data/siteManagers";
 import { Empty, ErrorNotice, Loading, PageHeader, Stat, formatDate } from "./common";
@@ -58,6 +58,7 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
 
   const open = requests.filter((r) => r.status === "pending" || r.status === "more_info");
   const needAnswer = requests.filter((r) => r.status === "more_info").length;
+  const openRoute = (id: string | null) => (id ? requests.find((r) => r.id === id)?.route : undefined);
 
   if (notManager) {
     return (
@@ -73,7 +74,7 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
       <PageHeader
         eyebrow="SITE MANAGER"
         title="My site team"
-        description={`${name ? `${name.split(" ")[0]}, these` : "These"} are the employees the Travel Desk assigned to you. Select employees and send a request (demobilization or anything else). It goes to both the Travel Desk and the MD/Director.`}
+        description={`${name ? `${name.split(" ")[0]}, these` : "These"} are the employees the Travel Desk assigned to you. Select employees and send a request. For each request you choose where it goes: MD/Director or Travel Desk.`}
       />
       {error && <ErrorNotice message={error} onRetry={load} />}
 
@@ -109,7 +110,7 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
                         <td><span className="font-semibold">{m.full_name}</span><div className="table-subline">{m.employee_code} · on team since {formatDate(m.assigned_at)}</div></td>
                         <td>{m.department ?? "—"}<div className="table-subline">{m.designation ?? ""}</div></td>
                         <td>{m.project_name ?? "—"}<div className="table-subline">{m.work_location ?? ""}</div></td>
-                        <td>{m.open_request_status ? <DemobStatusBadge status={m.open_request_status} /> : m.last_decision ? <span className="text-xs opacity-70">Last request: <DemobStatusBadge status={m.last_decision} /></span> : "—"}</td>
+                        <td>{m.open_request_status ? <><DemobStatusBadge status={m.open_request_status} />{openRoute(m.open_request_id) && <div className="table-subline">Sent to {ROUTE_LABEL[openRoute(m.open_request_id)!]}</div>}</> : m.last_decision ? <span className="text-xs opacity-70">Last request: <DemobStatusBadge status={m.last_decision} /></span> : "—"}</td>
                         <td className="whitespace-nowrap">{!m.open_request_id && <button type="button" className="table-action" onClick={() => setRequestFor([m])}>Send request</button>}</td>
                       </tr>
                     ))}
@@ -187,6 +188,11 @@ function MyRequests({ requests, onChanged }: { requests: DemobRequest[]; onChang
   );
 }
 
+const DESTINATIONS: Record<"director" | "admin_desk", { title: string; detail: string; icon: typeof Crown }> = {
+  director: { title: "Send to MD/Director", detail: "Only the MD/Director decides it.", icon: Crown },
+  admin_desk: { title: "Send to Travel Desk", detail: "The Travel Desk decides it.", icon: Building2 },
+};
+
 const TYPES: Array<{ key: RequestType; title: string; detail: string; icon: typeof UserMinus }> = [
   { key: "demobilization", title: "Demobilization", detail: "Ask for the employee to be demobilized from the site.", icon: UserMinus },
   { key: "other", title: "Other", detail: "Anything else: type what you need below.", icon: ClipboardList },
@@ -194,6 +200,8 @@ const TYPES: Array<{ key: RequestType; title: string; detail: string; icon: type
 
 function RequestDialog({ members, onClose, onDone }: { members: TeamMember[]; onClose: () => void; onDone: () => void }) {
   const [type, setType] = useState<RequestType | "">("");
+  const [route, setRoute] = useState<"director" | "admin_desk" | "">("");
+  const ready = !!type && !!route;
   const [label, setLabel] = useState("");
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [common, setCommon] = useState("");
@@ -208,10 +216,11 @@ function RequestDialog({ members, onClose, onDone }: { members: TeamMember[]; on
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!type) { setError("Choose the type of request."); return; }
+    if (!route) { setError("Choose where to send it: MD/Director or Travel Desk."); return; }
     setSaving(true); setError("");
     try {
-      const n = await submitSiteRequest(type, label, members.map((m) => ({ employee_id: m.id, reason: reasons[m.id] ?? "" })));
-      toast.success(`${n} request${n === 1 ? "" : "s"} sent to the ${ROUTE_LABEL.both}.`);
+      const n = await submitSiteRequest(type, label, members.map((m) => ({ employee_id: m.id, reason: reasons[m.id] ?? "" })), route);
+      toast.success(`${n} request${n === 1 ? "" : "s"} sent to the ${ROUTE_LABEL[route]}.`);
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the request.");
@@ -226,7 +235,7 @@ function RequestDialog({ members, onClose, onDone }: { members: TeamMember[]; on
         <button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         <span className="card-kicker">SITE REQUEST</span>
         <h2 id="demob-title">Send a request for {members.length === 1 ? members[0].full_name : `${members.length} employees`}</h2>
-        <p className="text-sm opacity-70 mt-2">It goes to both the Travel Desk and the MD/Director, and either of them can decide it. Nobody is removed or switched off until a reviewer acts on it.</p>
+        <p className="text-sm opacity-70 mt-2">Each request goes only to the team you choose: the MD/Director or the Travel Desk. Nobody is removed or switched off until a reviewer acts on it.</p>
 
         <fieldset className="mt-4 grid gap-2 sm:grid-cols-2">
           <legend className="text-sm font-semibold mb-2">Type of request</legend>
@@ -237,6 +246,21 @@ function RequestDialog({ members, onClose, onDone }: { members: TeamMember[]; on
             </label>
           ))}
         </fieldset>
+
+        {type && (
+          <fieldset className="mt-4 grid gap-2 sm:grid-cols-2">
+            <legend className="text-sm font-semibold mb-2">Where should it go?</legend>
+            {DEMOB_DESTINATIONS.map((key) => {
+              const { title, detail, icon: Icon } = DESTINATIONS[key];
+              return (
+                <label key={key} className="panel p-3 flex items-start gap-2 cursor-pointer" style={route === key ? { borderColor: "var(--saffron)", background: "var(--saffron-soft)" } : undefined}>
+                  <input type="radio" name="site-request-destination" className="mt-1" checked={route === key} onChange={() => setRoute(key)} required />
+                  <span className="min-w-0"><strong className="flex items-center gap-1 text-sm"><Icon size={14} /> {title}</strong><span className="block text-xs opacity-70 mt-1">{detail}</span></span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
 
         {type === "other" && (
           <label className="field mt-4"><span>What is the request?</span>
@@ -264,7 +288,7 @@ function RequestDialog({ members, onClose, onDone }: { members: TeamMember[]; on
         {error && <p className="text-sm text-red-600 mt-3" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="button button-ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="button button-primary" disabled={saving || !type}>{saving ? "Sending…" : type ? "Send request" : "Choose the type"}</button>
+          <button type="submit" className="button button-primary" disabled={saving || !ready}>{saving ? "Sending…" : !type ? "Choose the type" : !ready ? "Choose where to send" : "Send request"}</button>
         </div>
       </form>
     </div></ModalPortal>

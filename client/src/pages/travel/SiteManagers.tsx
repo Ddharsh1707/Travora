@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import ModalPortal from "../../components/ModalPortal";
 import { useLiveRefresh } from "../../lib/data/reports";
 import {
-  assignToSiteManager, canDecide, decideDemobilization, filterRequests, groupTeams, listDemobRequests,
+  assignToSiteManager, canDecide, decideDemobilization, isRoutedTo, filterRequests, groupTeams, listDemobRequests,
   listSiteActivity, listSiteManagers, listSitePeople, removeFromSiteTeam, setSiteManager, siteManagerChoices,
   type DemobDecision, type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity, type SiteManagerEntry, type SitePerson,
 } from "../../lib/data/siteManagers";
@@ -21,9 +21,9 @@ const STATUS_TABS: Array<[DemobStatus | "open" | "all", string]> = [
 
 /**
  * Site managers for the Travel Desk and the Director: who is on which site
- * team, the requests from site managers, and the full history. New requests
- * go to both the Travel Desk and the MD/Director and either can decide them.
- * Older requests sent only to the MD/Director: the Director only. The database checks every action.
+ * team, the requests from site managers, and the full history. Each request
+ * goes to the team the site manager chose (MD/Director: the Director only;
+ * Travel Desk: either). Older requests sent to both: either. The database checks every action.
  */
 export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
   const [tab, setTab] = useState<Tab>("requests");
@@ -49,7 +49,7 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
   useLiveRefresh(["demobilization_requests", "site_manager_assignments", "site_manager_activity"], load);
 
   const teams = useMemo(() => groupTeams(people), [people]);
-  const waitingForMe = requests.filter((r) => r.status === "pending" && canDecide(r.route, isCeo)).length;
+  const waitingForMe = requests.filter((r) => r.status === "pending" && isRoutedTo(r.route, isCeo)).length;
   const assigned = people.filter((p) => p.site_manager_id).length;
   const moreInfo = requests.filter((r) => r.status === "more_info").length;
 
@@ -58,7 +58,7 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
       <PageHeader
         eyebrow="DIRECTOR & TRAVEL DESK"
         title="Site managers"
-        description="Put employees on a site manager's team and review their requests. Every request goes to both the Travel Desk and the MD/Director, and either of you can approve, reject or ask for more information."
+        description="Put employees on a site manager's team and review their requests. Each request goes to the team the site manager chose: MD/Director or Travel Desk. Requests sent to the MD/Director are decided by the Director only."
       />
       <PeopleTabs current="sites" />
       {error && <ErrorNotice message={error} onRetry={load} />}
@@ -66,7 +66,7 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Stat label="Site managers" value={String(teams.length)} />
         <Stat label="Employees on site teams" value={String(assigned)} />
-        <Stat label="Waiting for your review" value={String(waitingForMe)} detail={isCeo ? "You can decide these" : "Travel Desk can decide these"} />
+        <Stat label="Waiting for your review" value={String(waitingForMe)} detail={isCeo ? "Sent to the MD/Director" : "Sent to the Travel Desk"} />
         <Stat label="More info asked" value={String(moreInfo)} detail="Waiting for the site manager" />
       </div>
 
@@ -133,9 +133,9 @@ function RequestsView({ requests, isCeo, onChanged }: { requests: DemobRequest[]
         ))}
         <select aria-label="Sent to" value={route} onChange={(e) => setRoute(e.target.value as DemobRoute | "all")} className="button button-ghost">
           <option value="all">Sent to anyone</option>
-          <option value="both">Sent to Travel Desk and MD/Director</option>
-          <option value="admin_desk">Sent to Admin Desk</option>
           <option value="director">Sent to MD/Director</option>
+          <option value="admin_desk">Sent to Travel Desk</option>
+          <option value="both">Sent to Travel Desk and MD/Director</option>
         </select>
         <div className="search-field flex-1 min-w-[200px] max-w-none"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Employee, site manager or reason" aria-label="Search requests" maxLength={80} /></div>
       </div>

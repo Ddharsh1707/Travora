@@ -68,7 +68,7 @@ select smp.throws($$select public.site_request_submit('demobilization', null,
   '[{"employee_id": "83000000-0000-0000-0000-0000000000e3", "reason": "Not on my team"}]'::jsonb)$$,
   'site manager: cannot request for someone else''s employee');
 select smp.throws($$select public.site_request_submit('other', '  ',
-  '[{"employee_id": "83000000-0000-0000-0000-0000000000e2", "reason": "Needs moving"}]'::jsonb)$$,
+  '[{"employee_id": "83000000-0000-0000-0000-0000000000e2", "reason": "Needs moving"}]'::jsonb, 'director')$$,
   'site manager: "Other" needs a typed request');
 select smp.throws($$select public.site_request_submit('leave', null,
   '[{"employee_id": "83000000-0000-0000-0000-0000000000e2", "reason": "Needs moving"}]'::jsonb)$$,
@@ -80,12 +80,12 @@ select smp.ok(public.site_request_submit('demobilization', 'ignored',
   '[{"employee_id": "83000000-0000-0000-0000-0000000000e1", "reason": "Rigging scope finished"}]'::jsonb, 'admin_desk') = 1,
   'site manager: demobilization request sent to the Travel Desk');
 select smp.ok(public.site_request_submit('other', 'Transfer to Vizag site',
-  '[{"employee_id": "83000000-0000-0000-0000-0000000000e2", "reason": "Needed for the new tank job"}]'::jsonb) = 1,
+  '[{"employee_id": "83000000-0000-0000-0000-0000000000e2", "reason": "Needed for the new tank job"}]'::jsonb, 'director') = 1,
   'site manager: other request sent');
 select smp.ok((select route from public.demobilization_requests where request_type = 'demobilization') = 'admin_desk',
   'site manager: the demobilization goes only to the Travel Desk');
-select smp.ok((select route from public.demobilization_requests where request_type = 'other') = 'both',
-  'site manager: an "Other" request still goes to the Travel Desk and the MD/Director');
+select smp.ok((select route from public.demobilization_requests where request_type = 'other') = 'director',
+  'site manager: an "Other" request goes only to the MD/Director it was sent to');
 select smp.ok((select request_label is null from public.demobilization_requests where request_type = 'demobilization'),
   'site manager: a demobilization request carries no extra label');
 select smp.ok((select request_label = 'Transfer to Vizag site' from public.demobilization_requests where request_type = 'other'),
@@ -102,10 +102,10 @@ select smp.ok((select count(*) = 0 from public.demobilization_requests), 'employ
 -- --- Both reviewers are told, and either can decide ------------------------------
 select smp.login('93000000-0000-0000-0000-0000000000a1');
 select smp.ok((select count(*) = 1 from public.notifications where kind = 'site_request'),
-  'director: told only about the request sent to both');
+  'director: told only about the request sent to the MD/Director');
 select smp.login('93000000-0000-0000-0000-0000000000c1');
-select smp.ok((select count(*) = 2 from public.notifications where kind = 'site_request'),
-  'travel desk: told about both new requests');
+select smp.ok((select count(*) = 1 from public.notifications where kind = 'site_request'),
+  'travel desk: told only about the request sent to the Travel Desk');
 select smp.ok((public.demobilization_decide((select id from public.demobilization_requests where request_type = 'demobilization'),
   'approved')).decided_by_role = 'Travel Desk', 'travel desk: approves the request sent to the Travel Desk');
 
@@ -124,7 +124,7 @@ select smp.ok((public.demobilization_reply((select id from public.demobilization
 select smp.login('93000000-0000-0000-0000-0000000000a1');
 select smp.ok((public.demobilization_decide((select id from public.demobilization_requests where request_type = 'other'),
   'approved')).decided_by_role = 'MD/Director', 'director: approves after the answer');
-select smp.ok((select count(*) >= 3 from public.site_manager_activity where route = 'both'),
+select smp.ok((select count(*) >= 3 from public.site_manager_activity where route = 'director'),
   'director: every step is in the history');
 
 -- --- Taking the role away -------------------------------------------------------

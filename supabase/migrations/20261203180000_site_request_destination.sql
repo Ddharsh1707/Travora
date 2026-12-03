@@ -1,13 +1,13 @@
 -- =============================================================================
--- Demobilization requests go to the team the site manager chooses
+-- Site requests go to the team the site manager chooses
 --
 -- What this does:
---  * A demobilization request now needs a destination, chosen by the site
---    manager: 'director' ("Send to MD/Director") or 'admin_desk' ("Send to
---    Travel Desk"). It is sent only to that team. This replaces "send every
---    request to both" (20261203140100) for demobilization.
---  * "Other" requests are unchanged: they still go to both the Travel Desk and
---    the MD/Director (route 'both').
+--  * Every new request (Demobilization and Other) needs a destination, chosen
+--    by the site manager: 'director' ("Send to MD/Director") or 'admin_desk'
+--    ("Send to Travel Desk"). It is sent only to that team. This replaces
+--    "send every request to both" (20261203140100).
+--  * Requests already sent to both (route 'both') keep working as before:
+--    either team can decide them.
 --  * Notifications follow the destination: MD/Director requests notify the
 --    Director logins, Travel Desk requests notify the Travel Desk logins.
 --  * Decisions are recorded as "Travel Desk" or "MD/Director" (older rows keep
@@ -17,11 +17,11 @@
 --  * Sent to MD/Director: only the Director decides.
 --  * Sent to Travel Desk: the Travel Desk decides; the Director, who has every
 --    Travel Desk permission, can too.
---  * Sent to both ("Other"): either.
+--  * Sent to both (older requests): either.
 --
 -- The old 3-argument site_request_submit is replaced by one with a 4th
 -- argument (p_route, optional so the previous app version keeps working until
--- the new one is live; a demobilization without it is refused with a clear
+-- the new one is live; a request without it is refused with a clear
 -- message).
 --
 -- Safe to run more than once.
@@ -54,11 +54,11 @@ begin
   if p_type is null or p_type not in ('demobilization', 'other') then
     raise exception 'Choose the type of request' using errcode = '22023';
   end if;
+  if p_route is null or p_route not in ('director', 'admin_desk') then
+    raise exception 'Choose where to send it: MD/Director or Travel Desk' using errcode = '22023';
+  end if;
+  v_route := p_route;
   if p_type = 'demobilization' then
-    if p_route is null or p_route not in ('director', 'admin_desk') then
-      raise exception 'Choose where to send it: MD/Director or Travel Desk' using errcode = '22023';
-    end if;
-    v_route := p_route;
     v_label := null;
   else
     if v_label is null or char_length(v_label) < 2 then
@@ -67,7 +67,6 @@ begin
     if char_length(v_label) > 120 then
       raise exception 'Please keep the request type under 120 characters' using errcode = '22001';
     end if;
-    v_route := 'both';
   end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'Choose at least one employee' using errcode = '22023';

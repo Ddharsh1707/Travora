@@ -55,21 +55,27 @@ select srd.ok(public.site_request_submit('demobilization', null,
 select srd.ok(public.site_request_submit('demobilization', null,
   '[{"employee_id": "85000000-0000-0000-0000-0000000000e2", "reason": "Welding done"}]'::jsonb, 'admin_desk') = 1,
   'site manager: sends one to the Travel Desk');
+select srd.throws($$select public.site_request_submit('other', 'Accommodation change',
+  '[{"employee_id": "85000000-0000-0000-0000-0000000000e3", "reason": "Room too far from site"}]'::jsonb)$$,
+  'site manager: an "Other" request needs a destination too');
+select srd.throws($$select public.site_request_submit('other', 'Accommodation change',
+  '[{"employee_id": "85000000-0000-0000-0000-0000000000e3", "reason": "Room too far from site"}]'::jsonb, 'both')$$,
+  'site manager: an "Other" request cannot go to both');
 select srd.ok(public.site_request_submit('other', 'Accommodation change',
-  '[{"employee_id": "85000000-0000-0000-0000-0000000000e3", "reason": "Room too far from site"}]'::jsonb, 'director') = 1,
-  'site manager: an "Other" request ignores the destination');
-select srd.ok((select route from public.demobilization_requests where employee_id = '85000000-0000-0000-0000-0000000000e3') = 'both',
-  'site manager: the "Other" request still goes to both');
-select srd.ok((select string_agg(route, ',' order by employee_name) from public.demobilization_requests) = 'director,admin_desk,both',
+  '[{"employee_id": "85000000-0000-0000-0000-0000000000e3", "reason": "Room too far from site"}]'::jsonb, 'admin_desk') = 1,
+  'site manager: sends an "Other" request to the Travel Desk');
+select srd.ok((select route from public.demobilization_requests where employee_id = '85000000-0000-0000-0000-0000000000e3') = 'admin_desk',
+  'site manager: the "Other" request goes only to the Travel Desk');
+select srd.ok((select string_agg(route, ',' order by employee_name) from public.demobilization_requests) = 'director,admin_desk,admin_desk',
   'site manager: sees each request with where it went');
 
 -- --- Only the chosen team is told ---------------------------------------------------
 select srd.login('95000000-0000-0000-0000-0000000000a1');
-select srd.ok((select count(*) = 2 from public.notifications where kind = 'site_request'),
-  'director: told about the MD/Director request and the "Other" one');
+select srd.ok((select count(*) = 1 from public.notifications where kind = 'site_request'),
+  'director: told only about the MD/Director request');
 select srd.login('95000000-0000-0000-0000-0000000000c1');
 select srd.ok((select count(*) = 2 from public.notifications where kind = 'site_request'),
-  'travel desk: told about the Travel Desk request and the "Other" one');
+  'travel desk: told about the two Travel Desk requests');
 select srd.ok(not exists (select 1 from public.notifications n join public.demobilization_requests r on r.id::text = n.entity_id
                            where r.route = 'director'),
   'travel desk: not told about the request sent to the MD/Director');
@@ -77,7 +83,7 @@ select srd.ok(not exists (select 1 from public.notifications n join public.demob
 -- --- Only the chosen team decides ---------------------------------------------------
 select srd.throws($$select public.demobilization_decide((select id from public.demobilization_requests where route = 'director'), 'approved')$$,
   'travel desk: cannot decide a request sent to the MD/Director');
-select srd.ok((public.demobilization_decide((select id from public.demobilization_requests where route = 'admin_desk'), 'approved')).decided_by_role = 'Travel Desk',
+select srd.ok((public.demobilization_decide((select id from public.demobilization_requests where route = 'admin_desk' and request_type = 'demobilization'), 'approved')).decided_by_role = 'Travel Desk',
   'travel desk: approves the request sent to the Travel Desk');
 select srd.login('95000000-0000-0000-0000-0000000000a1');
 select srd.ok((public.demobilization_decide((select id from public.demobilization_requests where route = 'director'), 'more_info', 'Who replaces him?')).status = 'more_info',
@@ -89,7 +95,7 @@ select srd.login('95000000-0000-0000-0000-0000000000c1');
 select srd.ok((select count(*) = 2 from public.notifications where kind = 'site_request'),
   'travel desk: not told about the answer to the MD/Director');
 select srd.login('95000000-0000-0000-0000-0000000000a1');
-select srd.ok((select count(*) = 3 from public.notifications where kind = 'site_request'),
+select srd.ok((select count(*) = 2 from public.notifications where kind = 'site_request'),
   'director: told about the answer');
 select srd.ok((public.demobilization_decide((select id from public.demobilization_requests where route = 'director'), 'approved')).decided_by_role = 'MD/Director',
   'director: approves it');
