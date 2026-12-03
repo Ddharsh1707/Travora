@@ -8,7 +8,7 @@ import {
   listSiteActivity, listSitePeople, removeFromSiteTeam, setSiteManager,
   type DemobDecision, type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity, type SitePerson,
 } from "../../lib/data/siteManagers";
-import { Empty, ErrorNotice, Loading, PageHeader, Stat, formatDate } from "./common";
+import { Empty, ErrorNotice, Loading, PageHeader, PeopleTabs, Stat, formatDate } from "./common";
 import { ActivityList, DemobDetails, DemobStatusBadge, RouteBadge } from "./SiteParts";
 
 type Tab = "requests" | "teams" | "activity";
@@ -59,6 +59,7 @@ export default function SiteManagers({ isCeo }: { isCeo: boolean }) {
         title="Site managers"
         description="Put employees on a site manager's team and review their demobilization requests. Requests sent to the Admin Desk can be decided by the Travel Desk or the Director; requests sent to the MD/Director by the Director only."
       />
+      <PeopleTabs current="sites" />
       {error && <ErrorNotice message={error} onRetry={load} />}
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">

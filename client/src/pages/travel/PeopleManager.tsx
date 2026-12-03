@@ -10,6 +10,8 @@ import { useLiveRefresh } from "../../lib/data/reports";
 import { exportToCsv } from "../../utils/exportCsv";
 import { Empty, ErrorNotice, Loading, PageHeader, PeopleTabs, Stat } from "./common";
 import ModalPortal from "../../components/ModalPortal";
+import { listSitePeople, type SitePerson } from "../../lib/data/siteManagers";
+import { AssignSiteManagerDialog } from "./SiteParts";
 
 const DANGER = { background: "#dc2626", borderColor: "#dc2626", color: "#fff" };
 
@@ -29,6 +31,13 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [toDelete, setToDelete] = useState<Person[] | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  // Site managers: who each person reports to on site (empty if the list can't load).
+  const [sitePeople, setSitePeople] = useState<SitePerson[]>([]);
+  const [siteFor, setSiteFor] = useState<Person | null>(null);
+  const loadSites = useCallback(() => { listSitePeople().then(setSitePeople).catch(() => setSitePeople([])); }, []);
+  useEffect(() => { loadSites(); }, [loadSites]);
+  useLiveRefresh(["site_manager_assignments"], loadSites);
+  const siteById = useMemo(() => new Map(sitePeople.map((p) => [p.id, p])), [sitePeople]);
 
   const load = useCallback(async () => {
     setError("");
@@ -156,7 +165,7 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
                         <div className="table-subline">{p.employee_id}{p.email ? ` · ${p.email}` : ""}</div>
                       </td>
                       <td>{p.department ?? "—"}<div className="table-subline">{p.designation ?? ""}</div></td>
-                      <td>{p.manager_name ?? "—"}</td>
+                      <td>{p.manager_name ?? "—"}{siteById.get(p.id)?.site_manager_name && <div className="table-subline">Site manager: {siteById.get(p.id)?.site_manager_name}</div>}{siteById.get(p.id)?.is_site_manager && <div className="table-subline">Site manager of {siteById.get(p.id)?.team_size}</div>}</td>
                       <td>
                         {isCeo ? (
                           <select aria-label={`Role for ${p.full_name}`} value={p.role} disabled={!p.active || me} onChange={(e) => changeRole(p, e.target.value as DbRole)} className="text-sm bg-transparent border rounded-lg px-2 py-1">
@@ -167,6 +176,7 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
                       <td>{!p.active ? <span className="status-badge status-cancelled"><span className="status-dot" />Deactivated</span> : p.has_login ? <span className="status-badge status-approved"><span className="status-dot" />Can sign in</span> : <span className="status-badge status-pending-approval"><span className="status-dot" />No login yet</span>}</td>
                       <td className="whitespace-nowrap"><div className="flex flex-wrap items-center gap-3">
                         {(manageable || me) && <button type="button" className="table-action" onClick={() => setEditing(p)}>Edit</button>}
+                        {siteById.has(p.id) && <button type="button" className="table-action" onClick={() => setSiteFor(p)}>{siteById.get(p.id)?.site_manager_id ? "Change site manager" : "Assign to site manager"}</button>}
                         {p.active && !me && manageable && <button type="button" className="table-action" onClick={() => setLoginFor(p)}><KeyRound size={12} className="inline" /> {p.has_login ? "Reset password" : "Create login"}</button>}
                         {!me && manageable && <button type="button" className={`table-action ${p.active ? "table-action-danger" : ""}`} onClick={() => toggleActive(p)}>{p.active ? "Deactivate" : "Activate"}</button>}
                         {canDelete(p) && <button type="button" className="table-action table-action-danger" onClick={() => setToDelete([p])} aria-label={`Delete ${p.full_name}`}><Trash2 size={12} className="inline" /> Delete</button>}
@@ -196,6 +206,7 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
           onDone={(ids) => { setToDelete(null); setSelected((cur) => { const next = new Set(cur); ids.forEach((id) => next.delete(id)); return next; }); void load(); }}
         />
       )}
+      {siteFor && <AssignSiteManagerDialog employeeId={siteFor.id} employeeName={siteFor.full_name} people={sitePeople} onClose={() => setSiteFor(null)} onDone={() => { setSiteFor(null); loadSites(); }} />}
       {resetOpen && <ResetDialog onClose={() => setResetOpen(false)} onDone={() => { setResetOpen(false); setSelected(new Set()); void load(); }} />}
     </div>
   );
