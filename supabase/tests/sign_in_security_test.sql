@@ -87,9 +87,17 @@ select si.ok(si.sessions('94000000-0000-0000-0000-0000000000e1') = 2, 'departmen
 set local role authenticated;
 select si.login('94000000-0000-0000-0000-0000000000a1');
 
--- Role change
+-- Role change: switched off by default (20261203200000_role_change_signout_off.sql)
 select public.admin_set_role('84000000-0000-0000-0000-0000000000e1', 'company_admin');
-select si.ok(si.sessions('94000000-0000-0000-0000-0000000000e1') = 0, 'role changed: every session ended');
+select si.ok(si.sessions('94000000-0000-0000-0000-0000000000e1') = 2, 'role changed, switch off: still signed in');
+
+-- With the switch on, a role change ends every session
+reset role;
+update private.security_settings set end_sessions_on_role_change = true;
+set local role authenticated;
+select si.login('94000000-0000-0000-0000-0000000000a1');
+select public.admin_set_role('84000000-0000-0000-0000-0000000000e1', 'employee');
+select si.ok(si.sessions('94000000-0000-0000-0000-0000000000e1') = 0, 'role changed, switch on: every session ended');
 select si.ok(exists (select 1 from public.audit_logs where action = 'end_sessions' and metadata ->> 'reason' = 'role_changed'),
   'role change sign-out is written to the audit log');
 
@@ -149,6 +157,7 @@ select si.ok(si.alerts('94000000-0000-0000-0000-0000000000a1') = 1, 'known phone
 select si.ok(not has_table_privilege('authenticated', 'private.sign_in_devices', 'select,insert,update,delete'), 'signed-in users cannot touch sign_in_devices');
 select si.ok(not has_table_privilege('authenticated', 'private.sign_in_alerts', 'select,insert,update,delete'), 'signed-in users cannot touch sign_in_alerts');
 select si.ok(not has_table_privilege('authenticated', 'private.sign_in_alert_config', 'select,insert,update,delete'), 'signed-in users cannot read the alert secret');
+select si.ok(not has_table_privilege('authenticated', 'private.security_settings', 'select,insert,update,delete'), 'signed-in users cannot flip the security switches');
 select si.ok(not has_function_privilege('authenticated', 'private.end_sessions_on_access_change()', 'execute'), 'signed-in users cannot call the sign-out trigger');
 select si.ok(not has_function_privilege('authenticated', 'private.on_new_session()', 'execute'), 'signed-in users cannot call the alert trigger');
 select si.ok((select pg_get_userbyid(p.proowner) <> 'trapple_definer' from pg_proc p where p.oid = 'private.on_new_session()'::regprocedure),

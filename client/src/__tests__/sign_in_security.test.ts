@@ -91,6 +91,11 @@ describe("Sign-out when access changes", () => {
     assert.match(sql, /after update of role, active, user_id, merged_into on public\.profiles/);
     for (const reason of ["login_unlinked", "left", "merged", "role_changed"]) assert.ok(sql.includes(`'${reason}'`), reason);
   });
+  test("sign-out on role change is switched off until turned back on", () => {
+    const off = read("supabase/migrations/20261203200000_role_change_signout_off.sql");
+    assert.match(off, /end_sessions_on_role_change boolean not null default false/);
+    assert.match(off, /v_reason = 'role_changed'\s+and not coalesce/);
+  });
 });
 
 describe("New-device sign-in email", () => {

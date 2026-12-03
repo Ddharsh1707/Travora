@@ -9,7 +9,7 @@ a step is done, that protection is simply off and sign-in works as before.
 | Sign in with Google | A **Continue with Google** button on the login page | Google Cloud + Supabase + Amplify (step 1) |
 | Leaked-password protection | Passwords found in data breaches are refused at sign-up and on reset; a warning after sign-in if their current one is leaked | One switch in Supabase (step 2) |
 | CAPTCHA | Usually nothing (Cloudflare checks in the background); sometimes a tick box | Cloudflare + Supabase + Amplify (step 3) |
-| Sign out when access changes | Signed out within about a minute when marked as left or their role changes | `supabase db push` (step 4) |
+| Sign out when access changes | Signed out within about a minute when marked as left (role changes: off for now) | `supabase db push` (step 4) |
 | New-device sign-in emails | "New sign-in to Trapple" email from a device they haven't used before | Resend + GitHub secrets + one SQL row (step 5) |
 
 After changing any `VITE_` setting in Amplify, click **Redeploy this version**:
@@ -91,7 +91,6 @@ Apply the migration: `supabase db push` (it adds
 
 From then on, when the Travel Desk or Director:
 - marks someone as left,
-- changes their role (including adding or removing them as a site manager),
 - merges their record into another, or
 - unlinks their login,
 
@@ -99,6 +98,16 @@ every session of that login is ended, and an `end_sessions` entry is written to
 the audit log. Their data access stops at once anyway (the database checks the
 profile on every request); the app now also signs them out within about a minute
 and asks them to sign in again.
+
+**Role changes are switched off for now** (`20261203200000_role_change_signout_off.sql`):
+changing someone's role, including making them a site manager, does not sign
+them out. To turn it on, run in the SQL Editor:
+
+```sql
+update private.security_settings set end_sessions_on_role_change = true;
+```
+
+(and `= false` to turn it off again).
 
 **Check it worked** (Supabase → SQL Editor):
 
