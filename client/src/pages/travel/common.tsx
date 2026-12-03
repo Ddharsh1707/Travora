@@ -19,14 +19,15 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
 }
 
 /** Director / Travel Desk: one "Employees" menu item with two views. */
-export function PeopleTabs({ current }: { current: "manage" | "spend" }) {
-  const tab = (key: "manage" | "spend", href: string, label: string) => (
+export function PeopleTabs({ current }: { current: "manage" | "spend" | "sites" }) {
+  const tab = (key: "manage" | "spend" | "sites", href: string, label: string) => (
     <Link href={href} className={`button ${current === key ? "button-primary" : "button-ghost"}`} aria-current={current === key ? "page" : undefined}>{label}</Link>
   );
   return (
     <nav className="flex flex-wrap gap-2" aria-label="Employee views">
       {tab("manage", "/travel/people", "Manage & logins")}
       {tab("spend", "/travel/employees", "Spend & history")}
+      {tab("sites", "/travel/site-managers", "Site managers")}
     </nav>
   );
 }

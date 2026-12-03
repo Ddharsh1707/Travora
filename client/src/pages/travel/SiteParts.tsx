@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { ArrowRight, CheckCircle2, Clock3, HardHat, HelpCircle, Send, Undo2, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock3, HardHat, HelpCircle, Send, Undo2, UserMinus, UserPlus, X, XCircle } from "lucide-react";
+import ModalPortal from "../../components/ModalPortal";
 import { useLiveRefresh } from "../../lib/data/reports";
 import {
-  ROUTE_LABEL, STATUS_LABEL, STATUS_TONE, describeActivity, listDemobRequests,
-  type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity,
+  ROUTE_LABEL, STATUS_LABEL, STATUS_TONE, assignToSiteManager, describeActivity, listDemobRequests, listSitePeople, removeFromSiteTeam,
+  type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity, type SitePerson,
 } from "../../lib/data/siteManagers";
-import { Empty, formatDate } from "./common";
+import { Empty, Loading, formatDate } from "./common";
 
 export function when(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -117,5 +118,121 @@ export function SiteRequestsNotice({ isCeo }: { isCeo: boolean }) {
       </span>
       <span className="text-xs underline flex items-center gap-1">Review <ArrowRight size={13} /></span>
     </Link>
+  );
+}
+
+/**
+ * Assign one employee to a site manager, change it, or remove it. Used from
+ * the Employees list (Manage & logins) and from an opened employee record.
+ * `people` is the site_manager_people() list; it is loaded here when not given.
+ */
+export function AssignSiteManagerDialog({ employeeId, employeeName, people: given, onClose, onDone }: {
+  employeeId: string; employeeName: string; people?: SitePerson[]; onClose: () => void; onDone: () => void;
+}) {
+  const [people, setPeople] = useState<SitePerson[] | null>(given ?? null);
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    if (given) return;
+    listSitePeople().then(setPeople).catch((err) => setLoadError(err instanceof Error ? err.message : "Could not load site managers."));
+  }, [given]);
+
+  const me = people?.find((p) => p.id === employeeId) ?? null;
+  const candidates = useMemo(() => (people ?? [])
+    .filter((p) => p.id !== employeeId)
+    .sort((a, b) => Number(b.is_site_manager) - Number(a.is_site_manager) || a.full_name.localeCompare(b.full_name)), [people, employeeId]);
+  const [managerId, setManagerId] = useState("");
+  useEffect(() => { if (me?.site_manager_id) setManagerId(me.site_manager_id); }, [me?.site_manager_id]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!managerId) { setError("Choose a site manager."); return; }
+    setSaving(true); setError("");
+    try {
+      await assignToSiteManager(managerId, [employeeId]);
+      toast.success(`${employeeName} is now on ${candidates.find((c) => c.id === managerId)?.full_name ?? "the site manager"}'s team.`);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the assignment.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    setSaving(true); setError("");
+    try {
+      await removeFromSiteTeam([employeeId]);
+      toast.success(`${employeeName} no longer has a site manager.`);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove the assignment.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ModalPortal><div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="assign-sm-title">
+      <form className="confirm-dialog max-w-md w-full text-left" onSubmit={save}>
+        <button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        <span className="card-kicker">SITE MANAGER</span>
+        <h2 id="assign-sm-title">Assign {employeeName} to a site manager</h2>
+        {loadError ? <p className="text-sm text-red-600 mt-3" role="alert">{loadError}</p> : people === null ? <Loading /> : !me ? (
+          <p className="text-sm opacity-70 mt-3">This person cannot be put on a site team. Only active employees can (not the Travel Desk or the Director).</p>
+        ) : (
+          <>
+            <p className="text-sm opacity-70 mt-2">{me.site_manager_name ? `Current site manager: ${me.site_manager_name}${me.assigned_at ? ` (since ${formatDate(me.assigned_at)})` : ""}.` : "No site manager yet."}</p>
+            <label className="field mt-4"><span>Site manager</span>
+              <select value={managerId} onChange={(e) => setManagerId(e.target.value)} required>
+                <option value="">Choose a site manager</option>
+                {candidates.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.employee_code}){c.is_site_manager ? ` · site manager, ${c.team_size} on team` : ""}</option>)}
+              </select>
+              <span className="text-xs opacity-70">Choosing someone who is not a site manager yet makes them one.</span>
+            </label>
+          </>
+        )}
+        {error && <p className="text-sm text-red-600 mt-3" role="alert">{error}</p>}
+        <div className="dialog-actions">
+          {me?.site_manager_id && <button type="button" className="button button-ghost table-action-danger" disabled={saving} onClick={() => void remove()}><UserMinus size={15} /> Remove</button>}
+          <button type="button" className="button button-ghost" onClick={onClose}>Cancel</button>
+          {me && <button type="submit" className="button button-primary" disabled={saving || !managerId || managerId === me.site_manager_id}><UserPlus size={15} /> {saving ? "Saving…" : me.site_manager_id ? "Save" : "Assign"}</button>}
+        </div>
+      </form>
+    </div></ModalPortal>
+  );
+}
+
+/**
+ * Site manager panel on an opened employee record (Travel Desk and Director):
+ * who their site manager is, or the team they run, with assign / change / remove.
+ */
+export function EmployeeSiteManagerCard({ employeeId, employeeName }: { employeeId: string; employeeName: string }) {
+  const [people, setPeople] = useState<SitePerson[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const load = useCallback(async () => {
+    try { setPeople(await listSitePeople()); } catch { setPeople([]); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(["site_manager_assignments"], load);
+
+  const me = people?.find((p) => p.id === employeeId);
+  if (!me) return null; // still loading, or not someone who can be on a site team
+  const team = (people ?? []).filter((p) => p.site_manager_id === employeeId);
+  return (
+    <section className="panel p-4 flex flex-wrap items-center gap-3">
+      <HardHat size={18} className="shrink-0" style={{ color: "var(--saffron)" }} />
+      <div className="flex-1 min-w-0 text-sm">
+        <div><span className="card-kicker">Site manager</span></div>
+        {me.site_manager_name
+          ? <span><strong>{me.site_manager_name}</strong>{me.assigned_at ? <span className="opacity-70"> · since {formatDate(me.assigned_at)}</span> : null}</span>
+          : <span className="opacity-70">Not assigned to a site manager.</span>}
+        {me.is_site_manager && <span className="block text-xs opacity-70 mt-1">{employeeName} is a site manager with {team.length} employee{team.length === 1 ? "" : "s"}{team.length ? `: ${team.slice(0, 5).map((t) => t.full_name).join(", ")}${team.length > 5 ? ` and ${team.length - 5} more` : ""}` : ""}.</span>}
+      </div>
+      <button type="button" className="button button-ghost" onClick={() => setOpen(true)}><UserPlus size={15} /> {me.site_manager_id ? "Change site manager" : "Assign to site manager"}</button>
+      <Link href="/travel/site-managers" className="table-action">Site managers page</Link>
+      {open && <AssignSiteManagerDialog employeeId={employeeId} employeeName={employeeName} people={people ?? undefined} onClose={() => setOpen(false)} onDone={() => { setOpen(false); void load(); }} />}
+    </section>
   );
 }

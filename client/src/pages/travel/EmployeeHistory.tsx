@@ -11,6 +11,7 @@ import { decidedByLabel, getEmployeeSummary, listAllRequests, recordReportGenera
 import { fileTables, getEmployeeTrips, getUploadColumns, placesVisited, summarizeEmployeeSpend, type DetailedTrip, type UploadColumns } from "../../lib/data/employeeSpend";
 import { useLiveRefresh } from "../../lib/data/reports";
 import { Empty, ErrorNotice, Loading, PageHeader, Stat, StatusPill, formatDate, formatMoney, labelFor, routeLabel } from "./common";
+import { EmployeeSiteManagerCard } from "./SiteParts";
 import { RequestDecision, RequestStatusBadge } from "./RequestParts";
 import { TravelRecordDialog } from "./TravelRecordDialog";
 import { EmployeeLoginCard } from "./EmployeeLoginCard";
@@ -189,6 +190,7 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
       />
 
       {canGiveLogin && <EmployeeLoginCard profileId={employeeId} />}
+      {canGiveLogin && <EmployeeSiteManagerCard employeeId={employeeId} employeeName={summary.employee_name} />}
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Stat label="Trips" value={String(money.trips)} detail={money.firstTrip ? `${formatDate(money.firstTrip)} to ${formatDate(money.lastTrip)}` : "None yet"} />
