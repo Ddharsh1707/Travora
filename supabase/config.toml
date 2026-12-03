@@ -46,3 +46,8 @@ verify_jwt = false
 
 [functions.document-extract]
 verify_jwt = false
+
+# Called only by the database (pg_net) with the shared x-push-secret header,
+# which the function checks itself; there is no signed-in user.
+[functions.send-push]
+verify_jwt = false

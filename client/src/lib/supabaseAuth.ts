@@ -1,6 +1,7 @@
 import type { AuthUser, Role } from "./api";
 import { getSupabase, supabaseUrlForDisplay } from "./supabase";
 import { getSiteManagerMe } from "./data/siteManagers";
+import { disablePush } from "./data/notifications";
 
 /**
  * Supabase sign-in for the existing UI.
@@ -113,6 +114,8 @@ export async function supabaseRestoreSession(): Promise<SupabaseAuthUser | null>
 }
 
 export async function supabaseSignOut(): Promise<void> {
+  // Stop this device getting the person's notifications once they sign out.
+  await disablePush().catch(() => undefined);
   try {
     await getSupabase().auth.signOut();
   } catch {

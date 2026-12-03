@@ -168,6 +168,10 @@ begin
       execute format('select count(*) from public.%I where employee_id is distinct from $1', r.relname) into n using me;
     elsif r.has_user then
       execute format('select count(*) from public.%I where user_id is distinct from $1', r.relname) into n using my_login;
+    elsif r.relname = 'notifications' then
+      execute 'select count(*) from public.notifications where recipient_id <> $1' into n using me;
+    elsif r.relname = 'push_subscriptions' then
+      execute 'select count(*) from public.push_subscriptions where profile_id <> $1' into n using me;
     elsif r.relname in ('ai_messages') then
       execute 'select count(*) from public.ai_messages m join public.ai_conversations c on c.id = m.conversation_id where c.user_id <> $1' into n using my_login;
     else
@@ -198,7 +202,9 @@ declare
   open_to_all constant text[] := array[
     'get_my_profile', 'consume_rate_limit', 'decide_travel_request', 'record_report_generated',
     'spend_summary', 'travel_report', 'project_choices', 'location_search', 'dashboard_counts',
-    'site_manager_me'];
+    'site_manager_me',
+    -- notifications: each only touches the caller's own inbox and devices
+    'notifications_mark_read', 'push_subscribe', 'push_unsubscribe'];
   args text;
   checked int := 0;
 begin

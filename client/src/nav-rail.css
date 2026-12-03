@@ -354,3 +354,14 @@
 @media (max-width: 420px) {
   .legal-back { padding-left: 10px; padding-right: 10px; font-size: 12px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Notifications bell (Supabase portals): footer of the existing
+   .notification-panel with "Turn on notifications" and "Install Trapple".
+   components/SupabaseNotificationBell.tsx
+   --------------------------------------------------------------------------- */
+.push-settings { display: grid; gap: 8px; padding: 12px 20px 14px; border-top: 1px solid var(--line); background: var(--surface-soft); }
+.push-settings-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; font-size: 11px; }
+.push-settings-hint { margin: 0; color: var(--ink-soft); font-size: 10px; line-height: 1.5; }
+.push-settings-hint strong { color: var(--ink); }
+.notification-panel .notification-item { cursor: pointer; }

@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isInstalledApp } from "./pwa";
 
 /**
  * Browser Supabase client.
@@ -10,8 +11,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * The service-role key, database password and AI keys must NEVER be given a
  * VITE_ prefix: Vite copies every VITE_ variable into the public bundle.
  *
- * The session is kept in sessionStorage (cleared when the tab closes) rather
- * than localStorage, to shorten how long a token stays on a shared machine.
+ * In a browser tab the session is kept in sessionStorage (cleared when the tab
+ * closes) rather than localStorage, to shorten how long a token stays on a
+ * shared machine. In the installed app (added to the home screen) it is kept in
+ * localStorage, so people stay signed in on their own phone like any other app.
  */
 
 export type AuthProvider = "legacy" | "supabase";
@@ -82,7 +85,7 @@ export function getSupabase(): SupabaseClient {
     // Refuse to run rather than ship an all-powerful key to every visitor.
     throw new Error("Refusing to start: a service-role/secret key was supplied to the browser. Use the anon/publishable key.");
   }
-  const storage = typeof window !== "undefined" ? window.sessionStorage : undefined;
+  const storage = typeof window !== "undefined" ? (isInstalledApp() ? window.localStorage : window.sessionStorage) : undefined;
   client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
       flowType: "pkce",

@@ -9,6 +9,9 @@
 #   GROQ_API_KEY           optional. Saved into Supabase as the AI assistant's key (console.groq.com/keys)
 #   GEMINI_API_KEY         optional. Backup AI key, used only if Groq is busy
 #   SUPABASE_PROJECT_REF   optional. Defaults to the live project below
+#   PUSH_WEBHOOK_SECRET    optional. Shared secret for send-push (same as private.push_config; docs/NOTIFICATIONS.md)
+#   VAPID_KEYS_JSON        optional. Web Push keys from scripts/generate-vapid-keys.mjs
+#   VAPID_CONTACT          optional. Contact address for push services, e.g. mailto:traveldesk@example.com
 # Repository variable (optional): ALLOWED_ORIGINS, the websites allowed to call the functions.
 # Keys are only ever passed through GitHub's encrypted secrets; none are stored in this repo.
 # See docs/DEPLOY_FUNCTIONS.md for the click-by-click setup.
@@ -41,6 +44,9 @@ jobs:
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || vars.SUPABASE_PROJECT_REF || 'lbxqiifssfgpfqgdvbmh' }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      PUSH_WEBHOOK_SECRET: ${{ secrets.PUSH_WEBHOOK_SECRET }}
+      VAPID_KEYS_JSON: ${{ secrets.VAPID_KEYS_JSON }}
+      VAPID_CONTACT: ${{ secrets.VAPID_CONTACT }}
       # Websites allowed to call the functions from a browser (CORS). Without this secret the
       # browser blocks every call. Only the live site by default: add a test site or
       # http://localhost:3000 with the ALLOWED_ORIGINS repository variable when needed.
@@ -78,6 +84,9 @@ jobs:
           [ -n "$GEMINI_API_KEY" ] && printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> "$env_file"
           [ -n "$ALLOWED_ORIGINS" ] && printf 'ALLOWED_ORIGINS=%s\n' "$ALLOWED_ORIGINS" >> "$env_file"
           [ -n "$INVITE_REDIRECT_URL" ] && printf 'INVITE_REDIRECT_URL=%s\n' "$INVITE_REDIRECT_URL" >> "$env_file"
+          [ -n "$PUSH_WEBHOOK_SECRET" ] && printf 'PUSH_WEBHOOK_SECRET=%s\n' "$PUSH_WEBHOOK_SECRET" >> "$env_file"
+          [ -n "$VAPID_KEYS_JSON" ] && printf 'VAPID_KEYS_JSON=%s\n' "$(printf '%s' "$VAPID_KEYS_JSON" | tr -d '\n')" >> "$env_file"
+          [ -n "$VAPID_CONTACT" ] && printf 'VAPID_CONTACT=%s\n' "$VAPID_CONTACT" >> "$env_file"
           if [ -s "$env_file" ]; then
             supabase secrets set --env-file "$env_file" --project-ref "$PROJECT_REF" --yes
             echo "Saved: $(cut -d= -f1 "$env_file" | paste -sd, -)"
@@ -96,7 +105,7 @@ jobs:
           mkdir -p "$work"
           cp -r supabase "$work/supabase"
           cd "$work"
-          for fn in admin-users ai-assistant document-extract; do
+          for fn in admin-users ai-assistant document-extract send-push; do
             echo "::group::Deploy $fn"
             supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --yes
             echo "::endgroup::"
@@ -108,7 +117,7 @@ jobs:
           {
             echo "### Supabase functions deployed"
             echo "Project: \`$PROJECT_REF\`"
-            echo "- admin-users, ai-assistant, document-extract"
+            echo "- admin-users, ai-assistant, document-extract, send-push"
             [ -n "$GROQ_API_KEY" ] && echo "- Groq key saved in Supabase"
             [ -n "$GEMINI_API_KEY" ] && echo "- Gemini backup key saved in Supabase"
             echo "- Allowed websites: $ALLOWED_ORIGINS"
