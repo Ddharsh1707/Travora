@@ -1,0 +1,14 @@
+// Build settings for the new "Amplify Gen 3" app (travora, ap-southeast-2).
+// Gen 3 reads this file instead of amplify.yml; the classic Amplify Hosting
+// app that serves the live site still uses amplify.yml and ignores this file.
+// Same build as amplify.yml: pnpm install, Vite build, output in dist/public.
+{
+  "name": "travora",
+  "deploy": {
+    "install": "corepack enable && pnpm install --frozen-lockfile",
+    "build": "pnpm exec vite build",
+    "output_directory": "dist/public"
+  },
+  // Single-page app: unknown paths load index.html so the app's router handles them.
+  "spa_fallback": "/index.html"
+}
