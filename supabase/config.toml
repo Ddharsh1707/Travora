@@ -51,3 +51,8 @@ verify_jwt = false
 # which the function checks itself; there is no signed-in user.
 [functions.send-push]
 verify_jwt = false
+
+# Called only by the database (pg_net) with the shared x-alert-secret header,
+# which the function checks itself; there is no signed-in user.
+[functions.sign-in-alert]
+verify_jwt = false

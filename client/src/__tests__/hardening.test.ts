@@ -40,8 +40,8 @@ describe("Deployed security headers (vercel.json)", () => {
   const csp = headers["Content-Security-Policy"];
   const directive = (name: string) => csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(name + " ")) ?? "";
 
-  test("scripts only from the app itself", () => {
-    assert.equal(directive("script-src"), "script-src 'self'");
+  test("scripts only from the app itself (and Cloudflare's CAPTCHA)", () => {
+    assert.equal(directive("script-src"), "script-src 'self' https://challenges.cloudflare.com");
   });
   test("no wildcard network access", () => {
     assert.ok(!/(^|\s)(https?:|\*)(\s|$)/.test(directive("connect-src")), directive("connect-src"));

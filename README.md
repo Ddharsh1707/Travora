@@ -300,6 +300,7 @@ The live site runs in **Supabase mode** and does not need the Spring Boot server
 | [`docs/DEPLOY_AWS.md`](docs/DEPLOY_AWS.md) | Hosting the site on AWS Amplify |
 | [`docs/SIGNUP.md`](docs/SIGNUP.md) | Self sign-up and allowed email domains |
 | [`docs/WORKFORCE.md`](docs/WORKFORCE.md) | Temporary, contract and outsourced workers: uploads, merging, and how the figures are worked out |
+| [`docs/SIGNIN_SECURITY.md`](docs/SIGNIN_SECURITY.md) | Google sign-in, CAPTCHA, leaked-password protection, sign-out on access changes and new-device emails |
 | [`docs/BRANCH_PROTECTION.md`](docs/BRANCH_PROTECTION.md) | Protecting `main` |
 | [`scripts/locations/README.md`](scripts/locations/README.md) | Where the map coordinates come from |
 
