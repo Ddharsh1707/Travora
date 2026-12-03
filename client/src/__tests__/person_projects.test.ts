@@ -25,11 +25,12 @@ describe("People under a project", () => {
 });
 
 describe("Setting a project on Manage & logins", () => {
-  test("the table has a Project column between Manager and Role, typed in place with suggestions", () => {
+  test("the table has a Project column between Manager and Role, typed in a plain box with no drop-down", () => {
     const src = read("client/src/pages/travel/PeopleManager.tsx");
     assert.match(src, /<th>Manager<\/th><th>Project<\/th><th>Role<\/th>/);
     assert.match(src, /<ProjectCell/);
-    assert.match(src, /list="project-options"/);
+    assert.ok(!src.includes("project-options") && !src.includes("<datalist id=\"project"), "plain type box, no drop-down list");
+    assert.match(src, /autoComplete="off"/);
     assert.match(src, /setPersonProject\(person\.id, next\)/);
   });
   test("the Add / Edit form no longer has a project box", () => {
