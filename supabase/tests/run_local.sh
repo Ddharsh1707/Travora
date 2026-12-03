@@ -31,6 +31,7 @@ done
 "${PSQL[@]}" -f "$HERE/tenant_isolation_test.sql"
 "${PSQL[@]}" -f "$HERE/tenant_functions_test.sql"
 "${PSQL[@]}" -f "$HERE/site_managers_test.sql"
+"${PSQL[@]}" -f "$HERE/notifications_test.sql"
 # The new files must be safe to run again
 "${PSQL[@]}" -f "$HERE/../migrations/20261107000500_company_admin_role.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261107000510_admin_portal_uploads_assistant.sql"
@@ -63,5 +64,7 @@ done
 "${PSQL[@]}" -f "$HERE/tenant_isolation_test.sql"
 "${PSQL[@]}" -f "$HERE/tenant_functions_test.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261203060000_site_managers.sql"
+"${PSQL[@]}" -f "$HERE/../migrations/20261203120000_notifications.sql"
 "${PSQL[@]}" -f "$HERE/site_managers_test.sql"
+"${PSQL[@]}" -f "$HERE/notifications_test.sql"
 echo "re-ran 000500, 000510, 000520 and 000600"

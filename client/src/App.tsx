@@ -10,6 +10,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { isSupabaseEnabled } from "./lib/supabase";
 import { TravelPage, isTravelPathAllowed, travelHomeFor, travelNavCategories, travelPageMeta, travelRail } from "./pages/travel/routes";
 import { NavRail } from "./components/NavRail";
+import { SupabaseNotificationBell } from "./components/SupabaseNotificationBell";
 import { onSupabaseSignedOut, supabaseRestoreSession, supabaseSignOut } from "./lib/supabaseAuth";
 import { AUTH_EXPIRED_EVENT, clearAuth, getStoredUser, getToken, isValidAuthUser, travelRequestsApi, dashboardApi, employeesApi, bookingsApi, bulkBookingsApi, notificationsApi, healthApi, manualCloudSync, REGISTERED_EMPLOYEES, spendReportsApi, type ExecutiveSpendOverview, type AuthUser, type Role, type BulkBookingRecord, type BulkBookingPassenger, type EmployeeRecord } from "./lib/api";
 import { CommandPalette } from "./components/CommandPalette";
@@ -514,7 +515,7 @@ function Topbar({ onMenu, onOpenSearch, meta, user }: { onMenu: () => void; onOp
         >
           {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
         </button>
-        {!isSupabaseEnabled && <NotificationBell />}
+        {isSupabaseEnabled ? <SupabaseNotificationBell /> : <NotificationBell />}
         <div className="topbar-divider" />
         <Link href="/employee/profile" className="topbar-user hover:opacity-90 transition-opacity">
           <div className="avatar avatar-small">{initials}</div>
