@@ -11,6 +11,7 @@ import { downloadTeamReport } from "./BiProjectDetail";
 import { Kpi, count, dateRange } from "./BiParts";
 import { Empty, ErrorNotice, Loading, PageHeader, formatMoney } from "./common";
 import { listProjectMembers, membersOf, type ProjectMember } from "../../lib/data/personProjects";
+import { useLiveRefresh } from "../../lib/data/reports";
 import { projectDetailFromTrips, projectKey } from "../../lib/projectTeamReport";
 
 const STATUS_TONE: Record<ProjectStatus, string> = { active: "approved", completed: "completed", on_hold: "pending-approval", unknown: "booked" };
@@ -35,7 +36,9 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
   const [busy, setBusy] = useState("");
   // People whose project is set on Employees → Manage & logins.
   const [members, setMembers] = useState<ProjectMember[]>([]);
-  useEffect(() => { listProjectMembers().then(setMembers).catch(() => setMembers([])); }, []);
+  const loadMembers = useCallback(() => { listProjectMembers().then(setMembers).catch(() => setMembers([])); }, []);
+  useEffect(() => { loadMembers(); }, [loadMembers]);
+  useLiveRefresh(["profiles", "projects"], loadMembers);
 
   const load = useCallback(() => {
     setLoading(true);

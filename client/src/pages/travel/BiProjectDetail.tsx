@@ -18,6 +18,7 @@ import { BI_PALETTE, CostCell, DataQuality, Kpi, Panel, ShareBar, compact, count
 import { ProjectStatusPill } from "./BiProjects";
 import { Empty, ErrorNotice, Loading, PageHeader, formatDate, formatMoney, labelFor, routeLabel } from "./common";
 import { listProjectMembers, membersOf, type ProjectMember } from "../../lib/data/personProjects";
+import { useLiveRefresh } from "../../lib/data/reports";
 import { ProjectPeople } from "./ProjectPeople";
 import ModalPortal from "../../components/ModalPortal";
 
@@ -55,7 +56,9 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
   const [busy, setBusy] = useState<"" | "xlsx" | "pdf">("");
   // People whose project this is (Employees → Manage & logins).
   const [members, setMembers] = useState<ProjectMember[]>([]);
-  useEffect(() => { listProjectMembers().then(setMembers).catch(() => setMembers([])); }, []);
+  const loadMembers = useCallback(() => { listProjectMembers().then(setMembers).catch(() => setMembers([])); }, []);
+  useEffect(() => { loadMembers(); }, [loadMembers]);
+  useLiveRefresh(["profiles", "projects"], loadMembers);
 
   const load = useCallback(() => {
     setLoading(true);
