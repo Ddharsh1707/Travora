@@ -132,6 +132,7 @@ select public.site_manager_set('83000000-0000-0000-0000-0000000000b2', false);
 select smp.ok((select role::text from public.profiles where id = '83000000-0000-0000-0000-0000000000b2') = 'employee',
   'director: removing a site manager on the page takes the role back to Employee');
 
+select public.site_manager_set('83000000-0000-0000-0000-0000000000b2', true);
 select public.site_manager_assign('83000000-0000-0000-0000-0000000000b2', array['83000000-0000-0000-0000-0000000000e3']::uuid[]);
 select public.admin_set_role('83000000-0000-0000-0000-0000000000e3', 'company_admin');
 select smp.ok(not exists (select 1 from public.site_manager_assignments where employee_id = '83000000-0000-0000-0000-0000000000e3'),
