@@ -70,7 +70,9 @@ export function AssignTripDialog({ profileId, onClose, onSaved }: { profileId: s
       setGuestError(err instanceof Error ? err.message : "Check the name.");
     }
   };
-  const travellers = chosenIds.length + guests.length;
+  // A name typed in the box counts even if "Add" was not pressed.
+  const typedName = guestName.trim().length >= 2 && !guests.some((g) => g.name.toLowerCase() === guestName.trim().replace(/\s+/g, " ").toLowerCase());
+  const travellers = chosenIds.length + guests.length + (typedName ? 1 : 0);
 
   const chooseAllShown = () => setChosen((c) => ({ ...c, ...Object.fromEntries(shown.map((p) => [p.employee_id, p.employee_name])) }));
 
@@ -84,7 +86,8 @@ export function AssignTripDialog({ profileId, onClose, onSaved }: { profileId: s
     setSaving(true);
     setFormError("");
     try {
-      const count = await assignTrip(chosenIds, { ...form, estimated_cost: form.estimated_cost === "" ? undefined : form.estimated_cost } as never, guests);
+      const allGuests = typedName ? [...guests, { name: guestName, phone: guestPhone }] : guests;
+      const count = await assignTrip(chosenIds, { ...form, estimated_cost: form.estimated_cost === "" ? undefined : form.estimated_cost } as never, allGuests);
       if (count < travellers) {
         toast.warning(`Only ${count} of ${travellers} trips were saved. The one-time travellers need the latest database update (supabase db push).`, { duration: 12000 });
       } else {
@@ -92,7 +95,10 @@ export function AssignTripDialog({ profileId, onClose, onSaved }: { profileId: s
       }
       onSaved();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Could not assign the trip.");
+      const message = err instanceof Error ? err.message : "Could not assign the trip.";
+      setFormError(message);
+      // The message is at the foot of a long form: show it where it is seen too.
+      toast.error(message);
     } finally {
       setSaving(false);
     }

@@ -10,6 +10,9 @@ import { friendlyError, travelRequestInput, type TravelRequestInput } from "./tr
 
 export const MAX_PEOPLE_PER_ASSIGNMENT = 200;
 
+export const OLD_DATABASE =
+  "One-time travellers can't be saved yet: the database needs its latest update. Run supabase db push (migration 20261203220000_one_time_travellers.sql), then try again.";
+
 const peopleInput = z
   .array(z.string().uuid())
   .max(MAX_PEOPLE_PER_ASSIGNMENT, `Choose at most ${MAX_PEOPLE_PER_ASSIGNMENT} people at a time`)
@@ -83,7 +86,11 @@ export function prepareAssignment(employeeIds: string[], trip: AssignedTripInput
 export async function assignTrip(employeeIds: string[], trip: AssignedTripInput, guests: OneTimeTraveller[] = []): Promise<number> {
   const args = prepareAssignment(employeeIds, trip, guests);
   const { data, error } = await getSupabase().rpc("assign_trip", args);
-  if (error) throw friendlyError(error, "Could not assign the trip. Has the latest SQL been run in Supabase?");
+  if (error) {
+    // The database from before 20261203220000 does not know one-time travellers yet.
+    if (args.p_employees.length === 0 && /Choose at least one employee/.test(error.message ?? "")) throw new Error(OLD_DATABASE);
+    throw friendlyError(error, "Could not assign the trip. Has the latest SQL been run in Supabase?");
+  }
   return Number(data ?? 0);
 }
 
