@@ -69,6 +69,21 @@ select at.ok(at.count('85000000-0000-0000-0000-0000000000a1', 'trip_assigned') =
 select at.ok(at.count('85000000-0000-0000-0000-0000000000a1', 'request_submitted') = 0, 'Director not asked to decide it');
 select at.ok(at.count('85000000-0000-0000-0000-0000000000c1', 'trip_assigned') = 0, 'the desk is not told about its own action');
 
+-- A cab (20261203210000_assign_trip_cab.sql)
+select at.ok(public.assign_trip(array['85000000-0000-0000-0000-0000000000e3']::uuid[],
+  '{"origin": "Hyderabad", "destination": "Kakinada", "departure_date": "2026-12-21", "purpose": "Site survey",
+    "cab_required": true, "cab_details": "Rajahmundry airport to site office, 7 am"}'::jsonb) = 1,
+  'desk: trip with a cab assigned');
+select at.ok((select cab_required and cab_details = 'Rajahmundry airport to site office, 7 am'
+                from at.req('85000000-0000-0000-0000-0000000000e3')), 'the cab and where/when are saved');
+select at.ok((select not cab_required and cab_details is null from at.req('85000000-0000-0000-0000-0000000000e2')),
+  'no cab asked for: none recorded');
+reset role;
+delete from public.approvals where request_id = (at.req('85000000-0000-0000-0000-0000000000e3')).id;
+delete from public.travel_requests where id = (at.req('85000000-0000-0000-0000-0000000000e3')).id;
+set local role authenticated;
+select at.login('95000000-0000-0000-0000-0000000000c1');
+
 -- What the desk may not do
 -- A merged-away (or left) record cannot be given a trip
 reset role;
