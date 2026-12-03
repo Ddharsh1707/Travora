@@ -41,6 +41,8 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
       tag: data.id || undefined,
+      renotify: Boolean(data.id),
+      vibrate: [200, 100, 200],
       data: { url },
     });
     // Tell open Trapple windows so the bell updates straight away.
