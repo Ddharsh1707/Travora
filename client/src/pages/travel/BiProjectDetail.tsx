@@ -17,6 +17,8 @@ import BiFilterBar from "./BiFilterBar";
 import { BI_PALETTE, CostCell, DataQuality, Kpi, Panel, ShareBar, compact, count, dateRange, plural } from "./BiParts";
 import { ProjectStatusPill } from "./BiProjects";
 import { Empty, ErrorNotice, Loading, PageHeader, formatDate, formatMoney, labelFor, routeLabel } from "./common";
+import { listProjectMembers, membersOf, type ProjectMember } from "../../lib/data/personProjects";
+import { ProjectPeople } from "./ProjectPeople";
 import ModalPortal from "../../components/ModalPortal";
 
 type SheetInfo = { name: string; spellings: string[]; claims: ProjectClaim[]; requests: TravelRequest[] };
@@ -51,6 +53,9 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
   const [editing, setEditing] = useState(false);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<"" | "xlsx" | "pdf">("");
+  // People whose project this is (Employees → Manage & logins).
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  useEffect(() => { listProjectMembers().then(setMembers).catch(() => setMembers([])); }, []);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -74,7 +79,9 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
   }, [data, query]);
 
   const p = data?.project ?? null;
-  const title = sheetKey ? sheet?.name ?? "Project" : projectId ? p?.name ?? "Project" : "Travel not linked to a project";
+  const team = useMemo(() => (sheetKey || projectId ? membersOf(members, { id: projectId, key: sheetKey, name: p?.name }) : []), [members, sheetKey, projectId, p]);
+  // A project with people but no travel yet takes its name as typed on the employee form.
+  const title = sheetKey ? (sheet?.spellings.length ? sheet.name : team[0]?.project_name ?? sheet?.name ?? "Project") : projectId ? p?.name ?? "Project" : "Travel not linked to a project";
   const claimTotal = useMemo(() => (sheet?.claims ?? []).reduce((s, c) => s + Number(c.counted || 0), 0), [sheet]);
   const aliases = sheetKey ? (sheet?.spellings.length ?? 0) > 1 ? sheet!.spellings : [] : data?.aliases ?? [];
 
@@ -124,6 +131,7 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
       {aliases.length > 0 && (
         <p className="text-xs opacity-80">{sheetKey ? "Written in the sheets as" : "Spellings in the travel sheets linked to this project"}: {aliases.map((a) => <span key={a} className="bi-tag mr-1">{a}</span>)}</p>
       )}
+      <ProjectPeople members={team} />
       <BiFilterBar filters={filters} onChange={setFilters} hide={["project"]} />
       {error && <ErrorNotice message={error} onRetry={load} />}
       {loading && !data && <Loading label="Loading the project…" />}
