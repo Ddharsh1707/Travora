@@ -5,7 +5,7 @@ import { ArrowRight, CheckCircle2, Clock3, HardHat, HelpCircle, Send, Undo2, Use
 import ModalPortal from "../../components/ModalPortal";
 import { useLiveRefresh } from "../../lib/data/reports";
 import {
-  ROUTE_LABEL, STATUS_LABEL, STATUS_TONE, assignToSiteManager, describeActivity, listDemobRequests, listSitePeople, removeFromSiteTeam,
+  ROUTE_LABEL, STATUS_LABEL, STATUS_TONE, assignToSiteManager, describeActivity, requestTitle, listDemobRequests, listSitePeople, removeFromSiteTeam,
   type DemobRequest, type DemobRoute, type DemobStatus, type SiteActivity, type SitePerson,
 } from "../../lib/data/siteManagers";
 import { Empty, Loading, formatDate } from "./common";
@@ -21,7 +21,7 @@ export function DemobStatusBadge({ status }: { status: DemobStatus }) {
   return <span className={`status-badge status-${STATUS_TONE[status] ?? "pending-approval"}`}><span className="status-dot" />{STATUS_LABEL[status] ?? status}</span>;
 }
 
-/** Where the request went: "Sent to Admin Desk" / "Sent to MD/Director". */
+/** Where the request went: "Sent to Travel Desk and MD/Director" (older ones: one of the two). */
 export function RouteBadge({ route }: { route: DemobRoute }) {
   return <span className="status-badge status-booked"><Send size={10} /> Sent to {ROUTE_LABEL[route]}</span>;
 }
@@ -30,6 +30,7 @@ export function RouteBadge({ route }: { route: DemobRoute }) {
 export function DemobDetails({ r, forManager }: { r: DemobRequest; forManager: boolean }) {
   return (
     <div className="grid gap-2 text-sm">
+      <div className="flex gap-2 min-w-0"><span className="opacity-60 w-28 shrink-0">Request</span><span className="min-w-0 font-semibold break-words">{requestTitle(r)}</span></div>
       <div className="flex gap-2 min-w-0"><span className="opacity-60 w-28 shrink-0">Reason</span><span className="min-w-0 whitespace-pre-wrap break-words">{r.reason}</span></div>
       <div className="flex gap-2 min-w-0"><span className="opacity-60 w-28 shrink-0">Sent by</span><span className="min-w-0">{r.submitted_by_name} on {when(r.submitted_at)}</span></div>
       {r.info_request && (
@@ -44,7 +45,7 @@ export function DemobDetails({ r, forManager }: { r: DemobRequest; forManager: b
           <span>
             <strong>{r.status === "approved" ? "Approved" : "Rejected"}</strong> by {r.decided_by_name ?? "a reviewer"}{r.decided_by_role ? ` (${r.decided_by_role})` : ""}{r.decided_at ? ` on ${when(r.decided_at)}` : ""}
             {r.decision_note && <span className="block whitespace-pre-wrap break-words">“{r.decision_note}”</span>}
-            {r.status === "approved" && <span className="block text-xs opacity-70">{forManager ? "The Travel Desk takes it from here. The employee record is not changed by this request." : "The employee record is not changed automatically. Update it on the Employees page if needed."}</span>}
+            {r.status === "approved" && r.request_type !== "other" && <span className="block text-xs opacity-70">{forManager ? "The Travel Desk takes it from here. The employee record is not changed by this request." : "The employee record is not changed automatically. Update it on the Employees page if needed."}</span>}
           </span>
         </div>
       )}
@@ -82,8 +83,8 @@ export function ActivityList({ rows, emptyText }: { rows: SiteActivity[]; emptyT
 }
 
 /**
- * Dashboard notice for the Travel Desk and the Director: demobilization
- * requests waiting for them. Shows nothing when there are none. Updates live,
+ * Dashboard notice for the Travel Desk and the Director: site requests
+ * (demobilization or other) waiting for them. Shows nothing when there are none. Updates live,
  * and pops a toast when a new one arrives while the dashboard is open.
  */
 export function SiteRequestsNotice({ isCeo }: { isCeo: boolean }) {
@@ -95,7 +96,7 @@ export function SiteRequestsNotice({ isCeo }: { isCeo: boolean }) {
   useEffect(() => { void load(); }, [load]);
   useLiveRefresh(["demobilization_requests"], load);
 
-  const mine = useMemo(() => (rows ?? []).filter((r) => r.status === "pending" && (isCeo ? r.route === "director" : r.route === "admin_desk")), [rows, isCeo]);
+  const mine = useMemo(() => (rows ?? []).filter((r) => r.status === "pending" && (r.route === "both" || (isCeo ? r.route === "director" : r.route === "admin_desk"))), [rows, isCeo]);
   const other = useMemo(() => (rows ?? []).filter((r) => r.status === "pending" && (isCeo ? r.route === "admin_desk" : r.route === "director")).length, [rows, isCeo]);
 
   useEffect(() => {
@@ -103,7 +104,7 @@ export function SiteRequestsNotice({ isCeo }: { isCeo: boolean }) {
     const ids = new Set(mine.map((r) => r.id));
     if (seen.current) {
       const fresh = mine.filter((r) => !seen.current!.has(r.id));
-      if (fresh.length) toast.info(`New demobilization request${fresh.length === 1 ? "" : "s"} from ${fresh[0].site_manager_name}`, { description: `Sent to the ${isCeo ? "MD/Director" : "Admin Desk"}.` });
+      if (fresh.length) toast.info(`New site request${fresh.length === 1 ? "" : "s"} from ${fresh[0].site_manager_name}`, { description: `${requestTitle(fresh[0])} · sent to the ${ROUTE_LABEL[fresh[0].route]}.` });
     }
     seen.current = ids;
   }, [rows, mine, isCeo]);
@@ -113,7 +114,7 @@ export function SiteRequestsNotice({ isCeo }: { isCeo: boolean }) {
     <Link href="/travel/site-managers" className="panel p-4 flex flex-wrap items-center gap-3 hover:shadow-md transition-shadow">
       <HardHat size={18} className="shrink-0" style={{ color: "var(--saffron)" }} />
       <span className="flex-1 min-w-0 text-sm">
-        <strong>{mine.length} demobilization request{mine.length === 1 ? "" : "s"} sent to the {isCeo ? "MD/Director" : "Admin Desk"}</strong>
+        <strong>{mine.length} site request{mine.length === 1 ? "" : "s"} waiting for your review</strong>
         {other > 0 && <span className="opacity-70"> · {other} more sent to the {isCeo ? "Admin Desk" : "MD/Director"}</span>}
       </span>
       <span className="text-xs underline flex items-center gap-1">Review <ArrowRight size={13} /></span>

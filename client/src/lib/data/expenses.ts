@@ -203,16 +203,17 @@ export async function getCeoDashboard(from?: string, to?: string): Promise<CeoDa
 // CEO: employee management
 // ---------------------------------------------------------------------------
 
-export type DbRole = "employee" | "approver" | "travel_desk" | "company_admin" | "admin";
+export type DbRole = "employee" | "approver" | "travel_desk" | "company_admin" | "admin" | "site_manager";
 export const DB_ROLE_LABELS: Record<DbRole, string> = {
   employee: "Employee",
   approver: "Manager (approver)",
   travel_desk: "Booking assistant",
   company_admin: "Travel Desk",
   admin: "Director",
+  site_manager: "Site manager",
 };
 /** Roles that can be given to someone. Manager (approver) and Booking assistant were removed. */
-export const ASSIGNABLE_ROLES: DbRole[] = ["employee", "company_admin", "admin"];
+export const ASSIGNABLE_ROLES: DbRole[] = ["employee", "site_manager", "company_admin", "admin"];
 
 export type Person = {
   id: string;

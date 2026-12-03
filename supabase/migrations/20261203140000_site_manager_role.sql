@@ -1,0 +1,15 @@
+-- =============================================================================
+-- New role: site_manager (shown as "Site manager" in the app)
+--
+-- A site manager signs in with their own login and gets the site manager
+-- portal: the employees the Travel Desk or the Director assigned to them, and
+-- requests (demobilization or other) for those employees.
+--
+-- Postgres only lets a new enum value be used after the statement that adds it
+-- has committed, so this file only adds the value; 20261203140100 gives the
+-- role its meaning.
+--
+-- Who can do what: nothing changes in this file.
+-- Safe to run more than once.
+-- =============================================================================
+alter type public.app_role add value if not exists 'site_manager';

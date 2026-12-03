@@ -1,9 +1,11 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
 import {
-  assignSchema, canDecide, decideSchema, describeActivity, filterRequests, groupTeams, submitSchema,
+  ROUTE_LABEL, assignSchema, canDecide, decideSchema, describeActivity, filterRequests, groupTeams, requestTitle, siteRequestSchema, submitSchema,
   type DemobRequest, type SitePerson,
 } from "../lib/data/siteManagers.ts";
+import { ASSIGNABLE_ROLES, DB_ROLE_LABELS } from "../lib/data/expenses.ts";
+import { profileToAuthUser } from "../lib/supabaseAuth.ts";
 
 const A = "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const B = "4a2b3c4d-5e6f-4a7b-9c9d-0e1f2a3b4c5e";
@@ -83,8 +85,37 @@ describe("Site managers: request filters", () => {
 describe("Site managers: history", () => {
   test("each step reads as a short line", () => {
     assert.equal(describeActivity({ id: 1, action: "request_submitted", actor_name: "Suresh", site_manager_id: A, site_manager_name: "Suresh",
-      employee_name: "Arun", request_id: B, route: "director", note: null, created_at: "" }), "Demobilization requested · Arun (MD/Director)");
+      employee_name: "Arun", request_id: B, route: "director", note: null, created_at: "" }), "Request sent · Arun (MD/Director)");
     assert.equal(describeActivity({ id: 2, action: "site_manager_added", actor_name: "Desk", site_manager_id: A, site_manager_name: "Suresh",
       employee_name: null, request_id: null, route: null, note: null, created_at: "" }), "Made a site manager · Suresh");
+  });
+});
+
+describe("Site managers: the role and requests to both reviewers", () => {
+  test("a new request goes to the Travel Desk and the MD/Director, and either can decide it", () => {
+    assert.equal(canDecide("both", false), true);
+    assert.equal(canDecide("both", true), true);
+    assert.equal(ROUTE_LABEL.both, "Travel Desk and MD/Director");
+  });
+  test("the request type is Demobilization or Other, and Other needs typed text", () => {
+    const items = [{ employee_id: A, reason: "Scope finished" }];
+    assert.equal(siteRequestSchema.safeParse({ type: "demobilization", items }).success, true);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: " ", items }).success, false);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "Transfer to Vizag", items }).success, true);
+    assert.equal(siteRequestSchema.safeParse({ type: "leave", items }).success, false);
+    assert.equal(siteRequestSchema.safeParse({ type: "other", label: "x".repeat(121), items }).success, false);
+  });
+  test("the request reads as its type, or the typed text for Other", () => {
+    assert.equal(requestTitle({ request_type: "demobilization", request_label: null }), "Demobilization");
+    assert.equal(requestTitle({ request_type: "other", request_label: "Transfer to Vizag" }), "Transfer to Vizag");
+    assert.equal(requestTitle({}), "Demobilization");
+  });
+  test("site manager is a role the Travel Desk and Director can give, and opens the site manager portal", () => {
+    assert.ok(ASSIGNABLE_ROLES.includes("site_manager"));
+    assert.equal(DB_ROLE_LABELS.site_manager, "Site manager");
+    assert.equal(profileToAuthUser({ id: A, employee_id: "SM1", full_name: "Ravi", email: null, department: null, designation: null, role: "site_manager", manager_id: null }).role, "EMPLOYEE");
+  });
+  test("search also finds the typed request", () => {
+    assert.deepEqual(filterRequests([req({ id: "9", route: "both", request_type: "other", request_label: "Accommodation" })], { q: "accommo" }).map((r) => r.id), ["9"]);
   });
 });
