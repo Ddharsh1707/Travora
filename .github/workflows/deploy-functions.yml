@@ -47,6 +47,10 @@ jobs:
       PUSH_WEBHOOK_SECRET: ${{ secrets.PUSH_WEBHOOK_SECRET }}
       VAPID_KEYS_JSON: ${{ secrets.VAPID_KEYS_JSON }}
       VAPID_CONTACT: ${{ secrets.VAPID_CONTACT }}
+      # New-device sign-in emails (docs/SIGNIN_SECURITY.md)
+      SIGN_IN_ALERT_SECRET: ${{ secrets.SIGN_IN_ALERT_SECRET }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      ALERT_FROM_EMAIL: ${{ secrets.ALERT_FROM_EMAIL }}
       # Websites allowed to call the functions from a browser (CORS). Without this secret the
       # browser blocks every call. Only the live site by default: add a test site or
       # http://localhost:3000 with the ALLOWED_ORIGINS repository variable when needed.
@@ -87,6 +91,9 @@ jobs:
           [ -n "$PUSH_WEBHOOK_SECRET" ] && printf 'PUSH_WEBHOOK_SECRET=%s\n' "$PUSH_WEBHOOK_SECRET" >> "$env_file"
           [ -n "$VAPID_KEYS_JSON" ] && printf 'VAPID_KEYS_JSON=%s\n' "$(printf '%s' "$VAPID_KEYS_JSON" | tr -d '\n')" >> "$env_file"
           [ -n "$VAPID_CONTACT" ] && printf 'VAPID_CONTACT=%s\n' "$VAPID_CONTACT" >> "$env_file"
+          [ -n "$SIGN_IN_ALERT_SECRET" ] && printf 'SIGN_IN_ALERT_SECRET=%s\n' "$SIGN_IN_ALERT_SECRET" >> "$env_file"
+          [ -n "$RESEND_API_KEY" ] && printf 'RESEND_API_KEY=%s\n' "$RESEND_API_KEY" >> "$env_file"
+          [ -n "$ALERT_FROM_EMAIL" ] && printf 'ALERT_FROM_EMAIL=%s\n' "$ALERT_FROM_EMAIL" >> "$env_file"
           if [ -s "$env_file" ]; then
             supabase secrets set --env-file "$env_file" --project-ref "$PROJECT_REF" --yes
             echo "Saved: $(cut -d= -f1 "$env_file" | paste -sd, -)"
@@ -105,7 +112,7 @@ jobs:
           mkdir -p "$work"
           cp -r supabase "$work/supabase"
           cd "$work"
-          for fn in admin-users ai-assistant document-extract send-push; do
+          for fn in admin-users ai-assistant document-extract send-push sign-in-alert; do
             echo "::group::Deploy $fn"
             supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --yes
             echo "::endgroup::"
@@ -117,7 +124,7 @@ jobs:
           {
             echo "### Supabase functions deployed"
             echo "Project: \`$PROJECT_REF\`"
-            echo "- admin-users, ai-assistant, document-extract, send-push"
+            echo "- admin-users, ai-assistant, document-extract, send-push, sign-in-alert"
             [ -n "$GROQ_API_KEY" ] && echo "- Groq key saved in Supabase"
             [ -n "$GEMINI_API_KEY" ] && echo "- Gemini backup key saved in Supabase"
             echo "- Allowed websites: $ALLOWED_ORIGINS"

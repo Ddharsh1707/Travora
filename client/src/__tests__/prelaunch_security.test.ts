@@ -48,13 +48,13 @@ describe("AI answers cannot run HTML or leak data through pictures", () => {
 describe("Edge Functions check who is calling", () => {
   const fns = fs.readdirSync(path.join(root, "supabase/functions")).filter((d) => !d.startsWith("_") && fs.existsSync(path.join(root, "supabase/functions", d, "index.ts")));
   // Called only by the database (pg_net) with a shared secret, never by a browser or a person.
-  const serverOnly = ["send-push"];
+  const serverOnly = ["send-push", "sign-in-alert"];
   test("found the functions", () => assert.ok(fns.length >= 3, fns.join(",")));
   for (const fn of serverOnly) {
     const src = read(`supabase/functions/${fn}/index.ts`);
     test(`${fn}: checks the shared secret before doing anything, and has no CORS`, () => {
-      const check = src.indexOf("sameSecret(req.headers.get(\"x-push-secret\")");
-      assert.ok(check > 0, "compares the x-push-secret header");
+      const check = src.search(/sameSecret\(req\.headers\.get\("x-[a-z]+-secret"\)/);
+      assert.ok(check > 0, "compares the shared-secret header (x-push-secret, x-alert-secret)");
       assert.match(src, /expected\.length < 32 \|\| !sameSecret\(/, "refuses when the secret is not set");
       for (const risky of ["req.json()", "adminClient()"]) {
         const at = src.indexOf(risky, src.indexOf("Deno.serve"));
@@ -143,7 +143,8 @@ describe("Website security headers", () => {
   const amplify = read("customHttp.yml");
   test("strict Content Security Policy: no inline or remote scripts, no framing", () => {
     const csp = amplify.match(/Content-Security-Policy\s*\n\s*value: "([^"]+)"/)?.[1] ?? "";
-    assert.match(csp, /script-src 'self'(;|$)/);
+    // The only outside script is Cloudflare Turnstile, the CAPTCHA on the login page.
+    assert.match(csp, /script-src 'self' https:\/\/challenges\.cloudflare\.com(;|$)/);
     assert.ok(!/unsafe-eval/.test(csp));
     assert.match(csp, /frame-ancestors 'none'/);
     assert.match(csp, /object-src 'none'/);
