@@ -11,6 +11,8 @@ import { groupSheetProjects, projectHref, type SheetProject } from "../../lib/pr
 import { Empty, ErrorNotice, Loading, PageHeader, formatDate, formatMoney, routeLabel } from "./common";
 import { useRequestTickets } from "./RequestTickets";
 import { SiteRequestsNotice } from "./SiteParts";
+import { UrgentBadge, UrgentTripsAlert } from "./UrgentParts";
+import { urgentFirst } from "../../lib/data/urgentTrips";
 
 const PRESETS: Array<[Exclude<RangePreset, "custom">, string]> = [
   ["last_12_months", "Last 12 months"],
@@ -47,6 +49,7 @@ export default function CeoDashboard({ name, profileId, isCeo = true }: { name: 
   const [projects, setProjects] = useState<SheetProject[] | null>(null);
   const [requests, setRequests] = useState<TravelRequest[]>([]);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -62,6 +65,7 @@ export default function CeoDashboard({ name, profileId, isCeo = true }: { name: 
       setPending(p.filter((e) => e.employee_id !== profileId).slice(0, 5));
       setProjects(groupSheetProjects(trips));
       setRequests(reqs);
+      setLoaded(true);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the dashboard.");
@@ -70,7 +74,7 @@ export default function CeoDashboard({ name, profileId, isCeo = true }: { name: 
   useEffect(() => { void load(); }, [load]);
   useLiveRefresh(["expenses", "travel_records", "travel_requests"], load);
 
-  const waiting = useMemo(() => requests.filter((r) => r.status === "pending").sort((a, b) => a.departure_date.localeCompare(b.departure_date)), [requests]);
+  const waiting = useMemo(() => requests.filter((r) => r.status === "pending").sort(urgentFirst), [requests]);
   const approved = useMemo(() => requests.filter((r) => r.status === "approved" || r.status === "booked"), [requests]);
   const { byRequest } = useRequestTickets(approved);
   const needTicket = useMemo(() => approved.filter((r) => !(byRequest[r.id]?.length)).sort((a, b) => a.departure_date.localeCompare(b.departure_date)), [approved, byRequest]);
@@ -119,6 +123,7 @@ export default function CeoDashboard({ name, profileId, isCeo = true }: { name: 
         }
       />
       {error && <ErrorNotice message={error} onRetry={load} />}
+      {isCeo && <UrgentTripsAlert requests={requests} profileId={profileId} loaded={loaded} />}
       <SiteRequestsNotice isCeo={isCeo} />
       {!dash && !error ? <Loading /> : dash && (
         <>
@@ -177,7 +182,7 @@ export default function CeoDashboard({ name, profileId, isCeo = true }: { name: 
                   {waiting.slice(0, 6).map((r) => (
                     <li key={r.id} className="text-sm">
                       <Link href="/travel/approvals" className="block min-w-0 hover:underline">
-                        <div className="font-semibold truncate">{r.employee?.full_name ?? "Employee"} · {routeLabel(r.origin, r.destination)}</div>
+                        <div className="font-semibold truncate">{r.employee?.full_name ?? "Employee"} · {routeLabel(r.origin, r.destination)} <UrgentBadge r={r} /></div>
                         <div className="text-xs opacity-70 truncate">{formatDate(r.departure_date)}{r.project_name ? ` · ${r.project_name}` : ""} · {r.purpose}</div>
                       </Link>
                     </li>

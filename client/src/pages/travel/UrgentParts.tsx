@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock3, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock3, XCircle } from "lucide-react";
+import { Link } from "wouter";
 import { toast } from "sonner";
 import type { TravelRequest } from "../../lib/data/travel";
-import { URGENT_DAYS, getCompanyMd, setCompanyMd, urgentWaitingFor, type CompanyMd } from "../../lib/data/urgentTrips";
+import { URGENT_DAYS, getCompanyMd, setCompanyMd, tripStartsIn, urgentSlotFor, urgentWaitingFor, waitingUrgent, type CompanyMd } from "../../lib/data/urgentTrips";
+import { formatDate, routeLabel } from "./common";
 
 /**
  * Urgent trips (20261204230000_urgent_trip_approvals.sql): a trip within 7 days
@@ -115,5 +117,59 @@ export function MdPicker({ info, canChange, onSaved }: { info: CompanyMd | null;
         </span>
       )}
     </div>
+  );
+}
+
+/**
+ * Director dashboard: urgent trips (within 7 days) still waiting, kept at the
+ * top as an important notice. Says which ones need this Director's approval
+ * and pops a notice when a new one comes in while the page is open.
+ */
+export function UrgentTripsAlert({ requests, profileId, loaded }: { requests: TravelRequest[]; profileId: string; loaded: boolean }) {
+  const { info } = useCompanyMd();
+  const rows = useMemo(() => waitingUrgent(requests), [requests]);
+  const md = info?.md_profile_id ?? null;
+  const mine = useMemo(() => rows.filter((r) => urgentSlotFor(r, { profileId, isDirector: true }, md) !== null), [rows, profileId, md]);
+  const seen = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (seen.current) {
+      const fresh = rows.filter((r) => !seen.current!.has(r.id));
+      if (fresh.length) toast.warning(`New urgent trip request${fresh.length === 1 ? "" : "s"}`, { description: `${fresh[0].employee?.full_name ?? "Employee"} · ${routeLabel(fresh[0].origin, fresh[0].destination)} · travels ${tripStartsIn(fresh[0].departure_date)}.` });
+    }
+    seen.current = new Set(rows.map((r) => r.id));
+  }, [rows, loaded]);
+
+  if (!rows.length) return null;
+  return (
+    <section className="panel p-4 min-w-0" style={{ borderColor: "var(--red)", borderLeftWidth: 4 }} aria-label="Urgent trip requests">
+      <div className="flex flex-wrap items-center gap-2">
+        <AlertTriangle size={18} className="shrink-0" style={{ color: "var(--red)" }} />
+        <span className="flex-1 min-w-0 text-sm">
+          <strong>{rows.length} urgent trip request{rows.length === 1 ? "" : "s"} waiting</strong>
+          <span className="opacity-70"> · trips within {URGENT_DAYS} days need the MD and a Director{mine.length ? ` · ${mine.length} need${mine.length === 1 ? "s" : ""} your approval` : ""}</span>
+        </span>
+        <Link href="/travel/approvals" className="text-xs underline flex items-center gap-1">Review now <ArrowRight size={13} /></Link>
+      </div>
+      <ul className="mt-2 space-y-2">
+        {rows.slice(0, 6).map((r) => {
+          const waiting = urgentWaitingFor(r);
+          const yours = mine.includes(r);
+          return (
+            <li key={r.id} className="text-sm">
+              <Link href="/travel/approvals" className="flex items-start gap-2 min-w-0 hover:underline">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold truncate">{r.employee?.full_name ?? "Employee"} · {routeLabel(r.origin, r.destination)}</div>
+                  <div className="text-xs opacity-70 truncate">Travels {formatDate(r.departure_date)} ({tripStartsIn(r.departure_date)}){r.project_name ? ` · ${r.project_name}` : ""}{waiting.length ? ` · waiting for ${waiting.join(" and ")}` : ""}</div>
+                </div>
+                {yours && <span className="status-badge status-rejected shrink-0">Your approval</span>}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length > 6 && <p className="text-xs opacity-60 mt-2"><Link href="/travel/approvals" className="underline">See all {rows.length} urgent requests</Link></p>}
+    </section>
   );
 }

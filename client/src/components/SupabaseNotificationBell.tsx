@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
-import { Bell, BellOff, BellRing, CheckCircle2, Clock3, Download, FileText, Plane, Receipt, Ticket, Users, XCircle } from "lucide-react";
+import { AlertTriangle, Bell, BellOff, BellRing, CheckCircle2, Clock3, Download, FileText, Plane, Receipt, Ticket, Users, XCircle } from "lucide-react";
 import {
   disablePush,
   enablePush,
@@ -26,6 +26,7 @@ import { canPromptInstall, isInstalledApp, onInstallAvailabilityChange, promptIn
 
 // Colour family per kind, reusing the original bell's classes.
 function toneClass(kind: string): string {
+  if (kind === "request_urgent") return "notification-type-request_rejected";
   if (/rejected|cancelled|trip_declined/.test(kind)) return "notification-type-request_rejected";
   if (kind === "trip_accepted") return "notification-type-request_approved";
   if (/approved|booking_created|ticket_sent|reimbursed/.test(kind)) return "notification-type-request_approved";
@@ -33,6 +34,7 @@ function toneClass(kind: string): string {
 }
 
 function kindIcon(kind: string): ReactNode {
+  if (kind === "request_urgent") return <AlertTriangle size={14} />;
   if (kind.startsWith("expense")) return <Receipt size={14} />;
   if (kind === "ticket_sent") return <Ticket size={14} />;
   if (kind === "document_received") return <FileText size={14} />;
@@ -43,6 +45,12 @@ function kindIcon(kind: string): ReactNode {
   if (/approved/.test(kind)) return <CheckCircle2 size={14} />;
   if (kind === "request_submitted") return <Users size={14} />;
   return <Bell size={14} />;
+}
+
+// Unread urgent trips (within 7 days) stay at the top until they are opened.
+const isUrgentUnread = (n: AppNotification) => n.kind === "request_urgent" && !n.read_at;
+function urgentUnreadFirst(list: AppNotification[]): AppNotification[] {
+  return [...list.filter(isUrgentUnread), ...list.filter((n) => !isUrgentUnread(n))];
 }
 
 export function SupabaseNotificationBell() {
@@ -62,7 +70,7 @@ export function SupabaseNotificationBell() {
 
   const refresh = useCallback(async () => {
     const [next, count] = await Promise.all([listNotifications(), unreadNotificationCount()]);
-    setItems(next);
+    setItems(urgentUnreadFirst(next));
     setUnread(count);
   }, []);
 

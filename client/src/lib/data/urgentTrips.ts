@@ -88,3 +88,24 @@ export async function setCompanyMd(profileId: string | null): Promise<CompanyMd>
   if (error) throw friendlyError(error, "Could not save the MD.");
   return getCompanyMd();
 }
+
+/** Days from `today` (India) until the trip starts: 0 is today, 1 tomorrow. Negative once it has passed. */
+export function daysToTrip(departure: string, today: string = indiaToday()): number {
+  if (!isoDate.safeParse(departure).success || !isoDate.safeParse(today).success) return Number.NaN;
+  return daysBetween(today, departure);
+}
+
+/** "today", "tomorrow", "in 3 days", or "started 2 days ago". */
+export function tripStartsIn(departure: string, today: string = indiaToday()): string {
+  const d = daysToTrip(departure, today);
+  if (Number.isNaN(d)) return "";
+  if (d === 0) return "today";
+  if (d === 1) return "tomorrow";
+  if (d > 1) return `in ${d} days`;
+  return d === -1 ? "started yesterday" : `started ${-d} days ago`;
+}
+
+/** Urgent requests still waiting for a decision, soonest trip first (the Director dashboard alert). */
+export function waitingUrgent<T extends Pick<TravelRequest, "is_urgent" | "status" | "departure_date">>(rows: T[]): T[] {
+  return rows.filter((r) => r.is_urgent && r.status === "pending").sort((a, b) => a.departure_date.localeCompare(b.departure_date));
+}

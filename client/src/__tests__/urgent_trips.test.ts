@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
-import { canDecideRequest, indiaToday, isUrgentDate, urgentFirst, urgentSlotFor, urgentWaitingFor } from "../lib/data/urgentTrips.ts";
+import { canDecideRequest, indiaToday, isUrgentDate, urgentFirst, urgentSlotFor, urgentWaitingFor, daysToTrip, tripStartsIn, waitingUrgent } from "../lib/data/urgentTrips.ts";
 import { ticketingAllowed } from "../lib/data/travel.ts";
 
 // Urgent trips need the MD and a Director (20261204230000_urgent_trip_approvals.sql).
@@ -96,5 +96,27 @@ describe("the database enforces it", () => {
     assert.match(sql, /needs both the MD and a Director/);
     assert.match(sql, /Only a Director can choose the MD/);
     assert.match(sql, /set search_path = ''/);
+  });
+});
+
+describe("urgent trips on the Director dashboard", () => {
+  test("days to the trip and how it reads", () => {
+    assert.equal(daysToTrip("2026-12-04", "2026-12-04"), 0);
+    assert.equal(daysToTrip("2027-01-02", "2026-12-28"), 5);
+    assert.ok(Number.isNaN(daysToTrip("soon", "2026-12-04")));
+    assert.equal(tripStartsIn("2026-12-04", "2026-12-04"), "today");
+    assert.equal(tripStartsIn("2026-12-05", "2026-12-04"), "tomorrow");
+    assert.equal(tripStartsIn("2026-12-10", "2026-12-04"), "in 6 days");
+    assert.equal(tripStartsIn("2026-12-03", "2026-12-04"), "started yesterday");
+    assert.equal(tripStartsIn("2026-12-01", "2026-12-04"), "started 3 days ago");
+  });
+  test("only urgent requests still waiting, soonest first", () => {
+    const rows = [
+      { id: "a", is_urgent: true, status: "pending" as const, departure_date: "2026-12-09" },
+      { id: "b", is_urgent: false, status: "pending" as const, departure_date: "2026-12-05" },
+      { id: "c", is_urgent: true, status: "approved" as const, departure_date: "2026-12-05" },
+      { id: "d", is_urgent: true, status: "pending" as const, departure_date: "2026-12-06" },
+    ];
+    assert.deepEqual(waitingUrgent(rows).map((r) => r.id), ["d", "a"]);
   });
 });
