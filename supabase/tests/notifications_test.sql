@@ -68,7 +68,7 @@ select nt.ok((select count(*) = 2 from public.notifications), 'Travel Desk: sees
 select nt.ok((select bool_and(body like 'Ravi Kumar · Hyderabad → %' and link = '/travel/approvals') from public.notifications),
   'Travel Desk: text names the employee and route, links to Travel requests');
 
--- Only the MD (Director) approves (20261204210000_md_approval_before_ticketing.sql)
+-- Only the MD (Director) approves (20261204220000_md_approval_before_ticketing.sql)
 select nt.login('93000000-0000-0000-0000-0000000000a1');
 select public.decide_travel_request('a3000000-0000-0000-0000-000000000001', 'approved', 'Go ahead');
 select nt.ok(nt.count('83000000-0000-0000-0000-0000000000e1', 'request_approved') = 1, 'approved: employee told');

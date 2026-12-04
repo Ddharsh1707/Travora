@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { canMdDecide, mdApproved, ticketingAllowed } from "../lib/data/travel.ts";
 
-// The MD must approve before ticketing (20261204210000_md_approval_before_ticketing.sql).
+// The MD must approve before ticketing (20261204220000_md_approval_before_ticketing.sql).
 // These are the screen-side rules; supabase/tests/md_approval_test.sql checks the database.
 
 const ME = "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -45,7 +45,7 @@ describe("MD approval", () => {
   });
 
   test("the database enforces it, not only the screens", () => {
-    const sql = readFileSync(new URL("../../../supabase/migrations/20261204210000_md_approval_before_ticketing.sql", import.meta.url), "utf8");
+    const sql = readFileSync(new URL("../../../supabase/migrations/20261204220000_md_approval_before_ticketing.sql", import.meta.url), "utf8");
     // The MD check uses the real role, not has_role(), which lets the Travel Desk through as the Director.
     assert.match(sql, /v_role is distinct from 'admin'/);
     assert.doesNotMatch(sql, /private\.has_role\(/);

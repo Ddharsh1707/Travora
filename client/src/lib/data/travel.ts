@@ -85,7 +85,7 @@ export type TravelRequest = {
   assignment_replied_at?: string | null;
   cab_required?: boolean;
   cab_details?: string | null;
-  // The MD's approval (20261204210000_md_approval_before_ticketing.sql)
+  // The MD's approval (20261204220000_md_approval_before_ticketing.sql)
   md_approved_by?: string | null;
   md_approved_by_name?: string | null;
   md_approved_at?: string | null;
