@@ -147,7 +147,8 @@ export async function supabaseSignOut(): Promise<void> {
   // Stop this device getting the person's notifications once they sign out.
   await disablePush().catch(() => undefined);
   try {
-    await getSupabase().auth.signOut();
+    // This tab only: other tabs (another login, or the same person) stay signed in.
+    await getSupabase().auth.signOut({ scope: "local" });
   } catch {
     /* already signed out */
   }

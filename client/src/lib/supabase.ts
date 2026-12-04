@@ -15,6 +15,11 @@ import { isInstalledApp } from "./pwa";
  * closes) rather than localStorage, to shorten how long a token stays on a
  * shared machine. In the installed app (added to the home screen) it is kept in
  * localStorage, so people stay signed in on their own phone like any other app.
+ *
+ * Each browser tab has its own sign-in (its own storage key), so the Travel
+ * Desk, a manager and an employee can be open side by side in one browser.
+ * Supabase tells every tab that shares a storage key when someone signs in or
+ * out; with one key per tab, signing in or out in one tab never touches another.
  */
 
 export type AuthProvider = "legacy" | "supabase";
@@ -70,6 +75,46 @@ export const supabaseUrlForDisplay = SUPABASE_URL || "(not set)";
 
 let client: SupabaseClient | null = null;
 
+const AUTH_KEY = "trapple-auth";
+const TAB_ID_KEY = "trapple-tab-id";
+
+function newTabId(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  } catch {
+    /* older browsers */
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * The storage key for this tab's sign-in. The installed app keeps one shared
+ * sign-in; a browser tab gets its own key, remembered for the life of the tab
+ * (so a reload or a Google sign-in round trip keeps it).
+ */
+export function authStorageKey(storage: Storage | undefined, installedApp: boolean): string {
+  if (!storage || installedApp) return AUTH_KEY;
+  try {
+    let id = storage.getItem(TAB_ID_KEY);
+    if (!id) {
+      id = newTabId();
+      storage.setItem(TAB_ID_KEY, id);
+    }
+    const key = `${AUTH_KEY}-${id}`;
+    // A tab signed in before this change keeps its session instead of being signed out.
+    for (const suffix of ["", "-code-verifier", "-user"]) {
+      const old = storage.getItem(AUTH_KEY + suffix);
+      if (old === null) continue;
+      if (storage.getItem(key + suffix) === null) storage.setItem(key + suffix, old);
+      storage.removeItem(AUTH_KEY + suffix);
+    }
+    return key;
+  } catch {
+    // Storage blocked: fall back to the shared key.
+    return AUTH_KEY;
+  }
+}
+
 export function getSupabase(): SupabaseClient {
   if (!isSupabaseEnabled) {
     throw new Error("Supabase is not enabled. Set VITE_AUTH_PROVIDER=supabase.");
@@ -86,6 +131,7 @@ export function getSupabase(): SupabaseClient {
     throw new Error("Refusing to start: a service-role/secret key was supplied to the browser. Use the anon/publishable key.");
   }
   const storage = typeof window !== "undefined" ? (isInstalledApp() ? window.localStorage : window.sessionStorage) : undefined;
+  const installed = typeof window !== "undefined" && storage === window.localStorage;
   client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
       flowType: "pkce",
@@ -93,7 +139,7 @@ export function getSupabase(): SupabaseClient {
       autoRefreshToken: true,
       detectSessionInUrl: true,
       storage,
-      storageKey: "trapple-auth",
+      storageKey: authStorageKey(storage, installed),
     },
   });
   return client;
