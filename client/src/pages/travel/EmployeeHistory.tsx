@@ -15,6 +15,7 @@ import { EmployeeSiteManagerCard } from "./SiteParts";
 import { RequestDecision, RequestStatusBadge } from "./RequestParts";
 import { TravelRecordDialog } from "./TravelRecordDialog";
 import { TripSavingDialog } from "./TripSavingDialog";
+import { TripSavingsPanel, type SavingsState } from "./TripSavingsPanel";
 import { getTripSavings, sumSavingsByPerson, type TripSaving } from "../../lib/data/tripSavings";
 import { EmployeeLoginCard } from "./EmployeeLoginCard";
 import { WorkbookViewer } from "./WorkbookViewer";
@@ -45,6 +46,7 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
   // Savings the Travel Desk typed on each trip (null until the database has them).
   const [savings, setSavings] = useState<Map<string, TripSaving> | null>(null);
   const [savingFor, setSavingFor] = useState<DetailedTrip | null>(null);
+  const [savingsState, setSavingsState] = useState<SavingsState>("loading");
 
   const load = useCallback(async () => {
     setError("");
@@ -59,7 +61,9 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
       setTrips(t);
       setClaims(c);
       setRequests(r);
-      setSavings(await getTripSavings(t.map((x) => x.id)).catch(() => null));
+      const sv = await getTripSavings(t.map((x) => x.id)).then((m) => ({ m, st: (m ? "ok" : "missing") as SavingsState })).catch(() => ({ m: null, st: "error" as SavingsState }));
+      setSavings(sv.m);
+      setSavingsState(sv.st);
       setColumns(canManage ? await getUploadColumns(t.map((x) => x.import_batch_id ?? "")) : {});
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load travel history.");
@@ -386,6 +390,14 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
           </div>
         </div>
       )}
+
+      <TripSavingsPanel
+        trips={trips}
+        savings={savings}
+        state={savingsState}
+        canManage={canManage}
+        onSaved={(id, sv) => setSavings((m) => new Map(m ?? []).set(id, sv))}
+      />
 
       {savingFor && (
         <TripSavingDialog
