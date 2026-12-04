@@ -13,6 +13,7 @@ import ModalPortal from "../../components/ModalPortal";
 import { listSitePeople, type SitePerson } from "../../lib/data/siteManagers";
 import { AssignSiteManagerDialog } from "./SiteParts";
 import { listProjectMembers, setPersonProject } from "../../lib/data/personProjects";
+import { resetSecondStep } from "../../lib/data/secondStep";
 
 const DANGER = { background: "#dc2626", borderColor: "#dc2626", color: "#fff" };
 
@@ -405,6 +406,7 @@ function LoginDialog({ person, onClose, onDone }: { person: Person; onClose: () 
               </div>
               <span className="text-xs opacity-70">12+ characters with upper case, lower case and a number.</span>
             </label>
+            {reset && (person.role === "admin" || person.role === "company_admin") && <ResetAuthenticator person={person} />}
             {error && <p className="text-sm text-red-600 mt-3" role="alert">{error}</p>}
             <div className="dialog-actions">
               <button type="button" className="button button-ghost" onClick={onClose}>Cancel</button>
@@ -414,6 +416,31 @@ function LoginDialog({ person, onClose, onDone }: { person: Person; onClose: () 
         )}
       </form>
     </div></ModalPortal>
+  );
+}
+
+/** Director: removes a lost authenticator app; they set it up again at their next sign-in. */
+function ResetAuthenticator({ person }: { person: Person }) {
+  const [busy, setBusy] = useState(false);
+  const first = person.full_name.split(" ")[0];
+  async function run() {
+    if (!window.confirm(`Reset ${person.full_name}'s authenticator app? They are signed out everywhere and set it up again (new QR code) at their next sign-in.`)) return;
+    setBusy(true);
+    try {
+      const removed = await resetSecondStep(person.id);
+      toast.success(removed ? `Done. ${first} will set up the authenticator app again at their next sign-in.` : `${first} had no authenticator app set up yet. Nothing to reset.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not reset the authenticator app.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="panel p-3 mt-3 text-sm">
+      <span className="card-kicker">Authenticator app</span>
+      <p className="mt-1 opacity-80">Lost or changed phone? Reset it, and {first} sets it up again at the next sign-in.</p>
+      <button type="button" className="button button-ghost mt-2" onClick={run} disabled={busy}><RotateCcw size={14} /> {busy ? "Resetting…" : "Reset authenticator app"}</button>
+    </div>
   );
 }
 

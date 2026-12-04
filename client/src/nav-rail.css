@@ -379,3 +379,32 @@
 .auth-captcha { display: grid; justify-items: center; gap: 6px; }
 .auth-captcha:empty { display: none; }
 .auth-captcha .auth-hint { display: flex; align-items: center; gap: 6px; text-align: center; }
+
+/* ------------------------------------------------------------------------- */
+/* Second sign-in step (login page): authenticator app QR code and set-up key */
+/* ------------------------------------------------------------------------- */
+.second-step-qr {
+  display: grid;
+  place-items: center;
+  width: 196px;
+  height: 196px;
+  margin: 4px auto 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 10px);
+  /* QR codes need a light background to scan, in dark mode too. */
+  background: white;
+  color: var(--ink-muted);
+}
+.second-step-qr img { width: 176px; height: 176px; display: block; }
+.second-step-key { font-size: 12px; line-height: 1.5; color: var(--auth-muted, var(--ink-muted)); text-align: center; }
+.second-step-key code {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: .04em;
+  color: var(--auth-ink, var(--ink));
+  word-break: break-all;
+  user-select: all;
+}

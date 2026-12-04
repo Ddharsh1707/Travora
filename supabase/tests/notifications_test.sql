@@ -20,7 +20,7 @@ begin
   raise exception 'FAIL: % (statement succeeded)', label;
 end $$;
 create function nt.login(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 -- How many notifications of a kind a person has (read as the database owner).
 create function nt.count(p uuid, k text) returns bigint language sql security definer set search_path = '' as $$

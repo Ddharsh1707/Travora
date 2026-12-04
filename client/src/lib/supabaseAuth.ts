@@ -2,6 +2,7 @@ import type { AuthUser, Role } from "./api";
 import { getSupabase, isSupabaseEnabled, supabaseUrlForDisplay } from "./supabase";
 import { getSiteManagerMe } from "./data/siteManagers";
 import { disablePush } from "./data/notifications";
+import { getSecondStep, SecondStepNeeded } from "./data/secondStep";
 
 /**
  * Supabase sign-in for the existing UI.
@@ -59,6 +60,9 @@ export function profileToAuthUser(profile: ProfileRow): SupabaseAuthUser {
 }
 
 async function loadMyProfile(): Promise<SupabaseAuthUser> {
+  // Director / Travel Desk: the authenticator code comes before the app opens.
+  const step = await getSecondStep();
+  if (step.kind !== "none") throw new SecondStepNeeded(step);
   const { data, error } = await getSupabase().rpc("get_my_profile");
   if (error) throw new Error("Could not load your profile. Please try again.");
   const row = (Array.isArray(data) ? data[0] : data) as ProfileRow | undefined;
@@ -122,6 +126,8 @@ export function signedInWithLeakedPassword(): boolean {
 
 /** Restores the user from an existing Supabase session, or returns null. */
 export async function supabaseRestoreSession(): Promise<SupabaseAuthUser | null> {
+  // (A session still waiting for the authenticator code gives null here; the
+  // login page then asks for the code.)
   const { data } = await getSupabase().auth.getSession();
   if (!data.session) return null;
   try {
@@ -129,6 +135,11 @@ export async function supabaseRestoreSession(): Promise<SupabaseAuthUser | null>
   } catch {
     return null;
   }
+}
+
+/** After the authenticator code: loads the person with their full access. */
+export async function supabaseFinishSecondStep(): Promise<SupabaseAuthUser> {
+  return loadMyProfile();
 }
 
 export async function supabaseSignOut(): Promise<void> {
@@ -208,6 +219,7 @@ export async function supabaseSetNewPassword(password: string): Promise<string |
   const { error } = await getSupabase().auth.updateUser({ password });
   if (error) {
     if (weakPasswordReasons(error).includes("pwned")) return LEAKED_PASSWORD;
+    if (/aal2/i.test(error.message)) return "Your account uses an authenticator app, so this link can't change the password. Ask the Director to set a new password for you.";
     if (/same|different from the old/i.test(error.message)) return "Choose a password you have not used before.";
     if (/session|expired|jwt/i.test(error.message)) return "This link has expired. Ask for a new reset email.";
     return error.message;
@@ -389,7 +401,8 @@ export async function supabaseFinishSso(): Promise<SupabaseAuthUser> {
   const email = data.session.user.email ?? "this Google account";
   try {
     return await loadMyProfile();
-  } catch {
+  } catch (err) {
+    if (err instanceof SecondStepNeeded) throw err;
     await getSupabase().auth.signOut().catch(() => undefined);
     throw new Error(
       `${email} is not linked to a Trapple employee. Use your company Google account, or ask the Travel Desk to add this email to your employee record.`

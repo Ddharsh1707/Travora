@@ -21,7 +21,7 @@ begin
   raise exception 'FAIL: % (statement succeeded)', label;
 end $$;
 create function ti.login(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 -- How many rows a statement changed.
 create function ti.affected(stmt text) returns bigint language plpgsql as $$

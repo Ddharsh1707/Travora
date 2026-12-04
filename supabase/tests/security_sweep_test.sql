@@ -22,7 +22,7 @@ begin
 end $$;
 
 create function sweep.login(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 grant execute on all functions in schema sweep to authenticated, anon;
 
@@ -202,7 +202,7 @@ declare
   open_to_all constant text[] := array[
     'get_my_profile', 'consume_rate_limit', 'decide_travel_request', 'record_report_generated',
     'spend_summary', 'travel_report', 'project_choices', 'location_search', 'dashboard_counts',
-    'site_manager_me',
+    'site_manager_me', 'get_my_sign_in_step',
     -- notifications: each only touches the caller's own inbox and devices
     'notifications_mark_read', 'push_subscribe', 'push_unsubscribe'];
   args text;
