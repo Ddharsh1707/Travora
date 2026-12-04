@@ -67,7 +67,7 @@ export type AssignedTripInput = TravelRequestInput & { cab_required?: boolean; c
 
 /** Checks the people and the trip. Returns what assign_trip() is sent, or throws a readable error. */
 /** From / To on an assigned trip: letters only (any language), with spaces and the . - ' ( ) found in place names. No digits. */
-const PLACE_NOT_ALLOWED = /[^\p{L}\p{M} .'()-]/gu;
+const PLACE_NOT_ALLOWED = new RegExp("[^\\p{L}\\p{M} .'()-]", "gu");
 export function lettersOnlyPlace(value: string): string {
   return value.replace(PLACE_NOT_ALLOWED, "");
 }
