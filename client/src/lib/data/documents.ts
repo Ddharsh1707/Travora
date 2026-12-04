@@ -111,6 +111,8 @@ const SELECT = "id, employee_id, travel_record_id, document_type, storage_path, 
 // it runs, the plain SELECT is used so the page keeps working.
 const SELECT_WITH_REQUEST = `${SELECT}, travel_request_id, request:travel_requests!documents_travel_request_id_fkey(origin, destination, departure_date, return_date, status)`;
 let requestColumnMissing = false;
+// Replaced or deleted request documents (20261204200000) stay only in the Travel History.
+let archivedColumnMissing = false;
 
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 
@@ -119,12 +121,17 @@ export async function listDocuments(opts: { employeeId?: string; status?: Extrac
   const run = (select: string) => {
     let q = getSupabase().from("documents").select(select).order("created_at", { ascending: false }).limit(Math.min(opts.limit ?? 100, 500));
     if (opts.employeeId) q = q.eq("employee_id", opts.employeeId);
+    if (!archivedColumnMissing) q = q.is("archived_at", null);
     if (opts.requestIds) q = q.in("travel_request_id", opts.requestIds);
     if (opts.status === "open") q = q.neq("extraction_status", "verified");
     else if (opts.status) q = q.eq("extraction_status", opts.status);
     return q;
   };
   let { data, error } = await run(requestColumnMissing ? SELECT : SELECT_WITH_REQUEST);
+  if (error && !archivedColumnMissing && /archived_at/i.test(error.message ?? "")) {
+    archivedColumnMissing = true;
+    ({ data, error } = await run(requestColumnMissing ? SELECT : SELECT_WITH_REQUEST));
+  }
   if (error && !requestColumnMissing && /travel_request|relationship|schema cache|column/i.test(error.message ?? "")) {
     requestColumnMissing = true;
     if (opts.requestIds) return [];
@@ -242,8 +249,14 @@ export async function confirmDocument(id: string, fields: ConfirmFields): Promis
 }
 
 /** Removes a document that was uploaded by mistake (Travel Desk / Admin). Confirmed trips stay. */
-export async function deleteDocument(doc: Pick<TravelDocument, "id" | "storage_path">): Promise<void> {
+export async function deleteDocument(doc: Pick<TravelDocument, "id" | "storage_path"> & { travel_request_id?: string | null }): Promise<void> {
   const supabase = getSupabase();
+  if (doc.travel_request_id) {
+    // A ticket on a request is taken off the request but kept for the Travel History.
+    const { error } = await supabase.rpc("document_remove", { p_document: doc.id });
+    if (error) throw friendlyError(error, "Could not delete the document.");
+    return;
+  }
   const { error } = await supabase.from("documents").delete().eq("id", doc.id);
   if (error) throw friendlyError(error, "Could not delete the document.");
   await supabase.storage.from(DOCUMENT_BUCKET).remove([doc.storage_path]);

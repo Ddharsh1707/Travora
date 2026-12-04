@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import { createTravelRecord, getTripSavings, listEmployees, updateTravelRecord, type EmployeeSummary, type TravelRecord, type TravelRecordInput, type TravelRequest } from "../../lib/data/travel";
+import { createTravelRecord, listEmployees, updateTravelRecord, type EmployeeSummary, type TravelRecord, type TravelRecordInput, type TravelRequest } from "../../lib/data/travel";
 import ModalPortal from "../../components/ModalPortal";
 
 /** Add or edit a trip. Only Travel Desk / Admin can save (enforced by RLS). */
@@ -26,12 +26,7 @@ export function TravelRecordDialog({ record, presetEmployee, fromRequest, onClos
     currency: record?.currency ?? "INR",
     booking_type: record?.booking_type ?? fromRequest?.travel_type ?? "flight",
     status: record?.status ?? "confirmed",
-    savings_amount: record?.savings_amount != null ? String(record.savings_amount) : "",
-    savings_reason: record?.savings_reason ?? "",
   }));
-  // An existing trip's saving is read before it can be changed, so saving the form never wipes it.
-  const [savingsReady, setSavingsReady] = useState(!record || record.savings_amount !== undefined);
-  const [savingsError, setSavingsError] = useState("");
   const [employeeLabel, setEmployeeLabel] = useState(
     record ? `${record.employee_name} (${record.employee_code})` : presetEmployee ? `${presetEmployee.name} (${presetEmployee.code})` : "",
   );
@@ -48,19 +43,6 @@ export function TravelRecordDialog({ record, presetEmployee, fromRequest, onClos
     return () => clearTimeout(handle);
   }, [employeeQuery]);
 
-  useEffect(() => {
-    if (savingsReady || !record) return;
-    let cancelled = false;
-    getTripSavings(record.id)
-      .then((s) => {
-        if (cancelled) return;
-        setForm((f) => ({ ...f, savings_amount: s.savings_amount != null ? String(s.savings_amount) : "", savings_reason: s.savings_reason ?? "" }));
-        setSavingsReady(true);
-      })
-      .catch((err) => { if (!cancelled) setSavingsError(err instanceof Error ? err.message : "Could not load the savings for this trip."); });
-    return () => { cancelled = true; };
-  }, [record, savingsReady]);
-
   const set = (key: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   async function submit(e: React.FormEvent) {
@@ -68,14 +50,7 @@ export function TravelRecordDialog({ record, presetEmployee, fromRequest, onClos
     setSaving(true);
     setError("");
     try {
-      const { savings_amount, savings_reason, ...rest } = form;
-      const payload = {
-        ...rest, amount: form.amount === "" ? undefined : form.amount, request_id: record?.request_id ?? fromRequest?.id ?? null,
-        // Left out until an existing trip's saving has loaded, so nothing is overwritten.
-        ...(savingsReady ? { savings_amount, savings_reason } : {}),
-        // Booking a request: the trip goes on the project the employee named, so Project Intelligence counts it.
-        ...(!record && fromRequest?.project_name ? { project_raw: fromRequest.project_name } : {}),
-      } as unknown as TravelRecordInput;
+      const payload = { ...form, amount: form.amount === "" ? undefined : form.amount, request_id: record?.request_id ?? fromRequest?.id ?? null } as unknown as TravelRecordInput;
       if (record) await updateTravelRecord(record.id, payload);
       else await createTravelRecord(payload);
       toast.success(record ? "Trip updated" : fromRequest ? "Trip booked. The employee can see it now." : "Trip added");
@@ -145,10 +120,7 @@ export function TravelRecordDialog({ record, presetEmployee, fromRequest, onClos
               <option value="cancelled">Cancelled</option>
             </select>
           </label>
-          <label className="field"><span>Savings (optional)</span><input type="number" min="0" step="0.01" inputMode="decimal" value={form.savings_amount} onChange={set("savings_amount")} disabled={!savingsReady} placeholder="Money saved on this booking" /></label>
-          <label className="field"><span>How was it saved?</span><input value={form.savings_reason} onChange={set("savings_reason")} disabled={!savingsReady} maxLength={500} required={Number(form.savings_amount) > 0} placeholder="e.g. Booked 3 weeks early" /></label>
         </div>
-        {savingsError && <p className="text-xs opacity-70 mt-2">{savingsError} The rest of the trip can still be saved.</p>}
 
         {error && <p className="text-sm text-red-600 mt-3" role="alert">{error}</p>}
         <div className="dialog-actions">

@@ -12,6 +12,7 @@ import {
 import { Empty, ErrorNotice, Loading, formatDate } from "./common";
 import { DemobStatusBadge, when } from "./SiteParts";
 import { TICKET_READY } from "./RequestTickets";
+import { changeLabel, listDocumentChanges, type DocumentChange } from "../../lib/data/documentEdits";
 
 /** Opens a file in a new tab, or saves it with its own name. */
 export async function openFile(storagePath: string, downloadAs?: string) {
@@ -70,6 +71,9 @@ export function TravelHistoryDialog({ employeeId, employeeName, onClose }: { emp
   }, [employeeId]);
   useEffect(() => { void load(); }, [load]);
   useLiveRefresh(["documents"], load);
+  // Replaced, deleted and renamed files: shown under the file name.
+  const [changes, setChanges] = useState<Record<string, DocumentChange>>({});
+  useEffect(() => { void listDocumentChanges(employeeId).then(setChanges, () => setChanges({})); }, [employeeId, rows]);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -124,6 +128,7 @@ export function TravelHistoryDialog({ employeeId, employeeName, onClose }: { emp
                       <td><span className="font-semibold">{historyTypeLabel(d.document_type)}</span></td>
                       <td>
                         <span className="break-words">{d.original_filename}</span>
+                        {changes[d.id] && <span className="table-subline">{changeLabel(changes[d.id], when)}</span>}
                         <div className="flex flex-wrap gap-2 mt-1">
                           <button type="button" className="table-action" onClick={() => void openFile(d.storage_path)} aria-label={`View ${d.original_filename}`}><Eye size={12} className="inline" /> View</button>
                           <button type="button" className="table-action" onClick={() => void openFile(d.storage_path, d.original_filename)} aria-label={`Download ${d.original_filename}`}><Download size={12} className="inline" /> Download</button>

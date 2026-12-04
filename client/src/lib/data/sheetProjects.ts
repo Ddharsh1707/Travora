@@ -4,28 +4,15 @@ import { friendlyError, listAllRequests, type TravelRequest } from "./travel";
 import { projectKey } from "../projectLinks";
 import type { SheetTrip } from "../projectTeamReport";
 
-const SAVINGS = "savings_amount, savings_reason, ";
 const SELECT = "id, employee_id, departure_date, return_date, origin, destination, booking_type, airline_or_provider, booking_reference, status, project_raw, purpose, amount, currency, source_sheet, project:projects(name), profile:profiles!travel_records_employee_id_fkey(full_name, employee_id, department)";
 const PAGE = 1000;
 const MAX = 20000;
 
 /** Every booking that has a project name in its sheet (or a project), with the filters applied. */
 export async function getSheetProjectTrips(f: BiFilters): Promise<SheetTrip[]> {
-  try {
-    return await readSheetProjectTrips(f, SAVINGS + SELECT);
-  } catch (err) {
-    // Until the savings columns are in the database (20261204160000), read the trips without them.
-    if (err instanceof MissingColumn) return readSheetProjectTrips(f, SELECT);
-    throw err;
-  }
-}
-
-class MissingColumn extends Error {}
-
-async function readSheetProjectTrips(f: BiFilters, select: string): Promise<SheetTrip[]> {
   const out: SheetTrip[] = [];
   for (let from = 0; from < MAX; from += PAGE) {
-    let q = getSupabase().from("travel_records").select(select)
+    let q = getSupabase().from("travel_records").select(SELECT)
       .or("project_raw.not.is.null,project_id.not.is.null")
       .order("departure_date", { ascending: false }).order("id").range(from, from + PAGE - 1);
     if (f.from) q = q.gte("departure_date", f.from);
@@ -34,7 +21,6 @@ async function readSheetProjectTrips(f: BiFilters, select: string): Promise<Shee
     if (f.category) q = q.eq("booking_type", f.category);
     if (f.destination) q = q.ilike("destination", f.destination);
     const { data, error } = await q;
-    if (error && error.code === "42703" && /savings_/.test(error.message ?? "")) throw new MissingColumn(error.message);
     if (error) throw friendlyError(error, "Could not load the projects.");
     const rows = (data ?? []) as unknown as SheetTrip[];
     out.push(...rows);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, FileCheck2, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { DocumentActions } from "./DocumentActions";
 import {
   DOCUMENT_TYPE_LABELS, getDocumentUrl, listDocuments, uploadDocument,
   type DocumentType, type TravelDocument,
@@ -122,6 +123,7 @@ export function RequestTickets({ request, docs, canUpload: mayUpload, onUploaded
                 <span className="ticket-chip-date">{formatDate(d.created_at)}</span>
                 <Download size={14} />
               </button>
+              {canUpload && <DocumentActions doc={d} onChanged={onUploaded} />}
             </li>
           ))}
         </ul>

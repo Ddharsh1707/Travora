@@ -6,6 +6,7 @@ import { groupTicketsByTrip, historyTypeLabel, listSiteTeamTickets, tripActionSt
 import { Empty, ErrorNotice, Loading, formatDate } from "./common";
 import { DemobStatusBadge, RouteBadge, when } from "./SiteParts";
 import { openFile } from "./TravelHistory";
+import { DocumentActions } from "./DocumentActions";
 
 /**
  * Site manager: tickets the Travel Desk attached to approved requests of the
@@ -73,6 +74,7 @@ export function SiteTickets({ onAction, reloadKey }: { onAction: (trip: SiteTrip
                           <span className="ticket-chip-date">{when(d.uploaded_at)}</span>
                           <Download size={14} />
                         </button>
+                        <DocumentActions doc={{ id: d.document_id, employee_id: d.employee_id, original_filename: d.original_filename }} onChanged={() => void load()} />
                       </li>
                     ))}
                   </ul>
