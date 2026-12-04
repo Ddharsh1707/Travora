@@ -39,7 +39,7 @@ insert into public.travel_requests (id, employee_id, origin, destination, depart
 
 set local role authenticated;
 
--- Only the MD (Director) approves (20261204180000_md_approval_before_ticketing.sql)
+-- Only the MD (Director) approves (20261204210000_md_approval_before_ticketing.sql)
 select tk.login('91000000-0000-0000-0000-0000000000a1');
 select public.decide_travel_request('a1000000-0000-0000-0000-000000000001', 'approved', 'Go ahead');
 select tk.login('91000000-0000-0000-0000-0000000000c1');

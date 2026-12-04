@@ -193,7 +193,7 @@ select t.ok(t.cnt('select 1 from public.travel_requests') = 2, 'approver sees re
 update public.travel_requests set status = 'approved' where id = '20000000-0000-0000-0000-0000000000e1';
 select t.ok((select status::text from public.travel_requests where id = '20000000-0000-0000-0000-0000000000e1') = 'pending',
             'approver plain UPDATE has no effect');
--- Only the MD (Director) approves now (20261204180000_md_approval_before_ticketing.sql)
+-- Only the MD (Director) approves now (20261204210000_md_approval_before_ticketing.sql)
 select t.throws($$select public.decide_travel_request('20000000-0000-0000-0000-0000000000e1', 'approved', 'OK for client visit')$$,
                 'approver cannot approve: only the MD can');
 reset role;

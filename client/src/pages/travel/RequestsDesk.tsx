@@ -24,7 +24,7 @@ const TABS: Array<{ key: RequestStatus | "all"; label: string }> = [
  * Travel requests for the Director and the Travel Desk. Both see the same list at the
  * same time. Only the MD (the Director, isMd) approves or rejects; the Travel Desk adds
  * tickets and bookings once the MD has approved. The database re-checks all of it
- * (20261204180000_md_approval_before_ticketing.sql).
+ * (20261204210000_md_approval_before_ticketing.sql).
  */
 export default function RequestsDesk({ profileId, isMd = false }: { profileId: string; isCeo: boolean; isMd?: boolean }) {
   const [rows, setRows] = useState<TravelRequest[]>([]);

@@ -1,5 +1,5 @@
 -- =============================================================================
--- The MD must approve before ticketing (20261204180000_md_approval_before_ticketing.sql)
+-- The MD must approve before ticketing (20261204210000_md_approval_before_ticketing.sql)
 -- Only the MD (Director, role 'admin') approves or rejects. The Travel Desk
 -- cannot approve, add a ticket or record a booking before the MD approves,
 -- by any route. Who decided and when is recorded. Old requests are handled.
@@ -231,7 +231,7 @@ values ('87000000-0000-0000-0000-0000000000e2', 'a7000000-0000-0000-0000-0000000
   '87000000-0000-0000-0000-0000000000e2/b7000000-0000-0000-0000-000000000011.pdf', 'old.pdf', 'application/pdf');
 alter table public.documents enable trigger documents_request_guard;
 
-\ir ../migrations/20261204180000_md_approval_before_ticketing.sql
+\ir ../migrations/20261204210000_md_approval_before_ticketing.sql
 
 select md.ok((select status = 'pending' and decided_by is null and md_approved_at is null and not md_approval_skipped
                 from public.travel_requests where id = 'a7000000-0000-0000-0000-000000000011'),

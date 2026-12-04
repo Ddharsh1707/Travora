@@ -78,7 +78,7 @@ select rq.ok((select count(*) from public.travel_requests where status = 'pendin
 select rq.login('90000000-0000-0000-0000-0000000000c1');
 select rq.ok((select count(*) from public.travel_requests where status = 'pending') = 2, 'Admin: sees the same pending requests');
 
--- Only the MD (Director) decides (20261204180000_md_approval_before_ticketing.sql)
+-- Only the MD (Director) decides (20261204210000_md_approval_before_ticketing.sql)
 select rq.throws($$select public.decide_travel_request((select id from public.travel_requests where purpose = 'Site visit'), 'approved', 'Book it')$$,
   'Travel Desk: cannot approve, only the MD can');
 select rq.throws($$select public.decide_travel_request((select id from public.travel_requests where purpose = 'Audit'), 'rejected', 'No')$$,

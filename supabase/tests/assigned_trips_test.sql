@@ -59,7 +59,7 @@ select at.ok(public.assign_trip(
     "hotel_required": true, "hotel_city": "Paradip", "hotel_check_in": "2026-12-20", "hotel_check_out": "2026-12-24"}'::jsonb) = 2,
   'desk: one trip assigned to two people');
 
--- A trip the Travel Desk assigns waits for the MD (20261204180000_md_approval_before_ticketing.sql)
+-- A trip the Travel Desk assigns waits for the MD (20261204210000_md_approval_before_ticketing.sql)
 select at.ok((select status = 'pending' and assignment_status = 'awaiting' and assigned_by_name = 'Arjun Desk'
                      and decided_by_role is null and md_approved_at is null and hotel_city = 'Paradip'
                 from at.req('85000000-0000-0000-0000-0000000000e1')),
