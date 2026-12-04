@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Search, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import ModalPortal from "../../components/ModalPortal";
-import { assignTrip, cleanGuests, type OneTimeTraveller } from "../../lib/data/assignedTrips";
+import { assignTrip, cleanGuests, lettersOnlyPlace, type OneTimeTraveller } from "../../lib/data/assignedTrips";
 import { TIMES_OF_DAY, listEmployees, type EmployeeSummary } from "../../lib/data/travel";
 import { labelFor } from "./common";
 
@@ -78,6 +78,11 @@ export function AssignTripDialog({ profileId, onClose, onSaved }: { profileId: s
 
   const set = (key: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const value = e.target instanceof HTMLInputElement && e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    setForm((f) => ({ ...f, [key]: value }));
+  };
+  // From and To take letters only: digits and symbols are dropped as they are typed or pasted.
+  const setPlace = (key: "origin" | "destination") => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = lettersOnlyPlace(e.target.value);
     setForm((f) => ({ ...f, [key]: value }));
   };
 
@@ -169,8 +174,8 @@ export function AssignTripDialog({ profileId, onClose, onSaved }: { profileId: s
 
         <h3 className="card-kicker mt-4">Journey</h3>
         <div className="grid gap-3 sm:grid-cols-2 mt-2">
-          <label className="field"><span>From</span><input value={form.origin} onChange={set("origin")} required maxLength={120} placeholder="City or station" /></label>
-          <label className="field"><span>To</span><input value={form.destination} onChange={set("destination")} required maxLength={120} placeholder="City or station" /></label>
+          <label className="field"><span>From</span><input value={form.origin} onChange={setPlace("origin")} required maxLength={120} placeholder="City or station" /></label>
+          <label className="field"><span>To</span><input value={form.destination} onChange={setPlace("destination")} required maxLength={120} placeholder="City or station" /></label>
           <label className="field"><span>Travel date</span><input type="date" value={form.departure_date} onChange={set("departure_date")} required /></label>
           <label className="field"><span>Preferred time</span>
             <select value={form.preferred_time} onChange={set("preferred_time")}>
