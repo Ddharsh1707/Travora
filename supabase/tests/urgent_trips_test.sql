@@ -90,7 +90,7 @@ select ut.ok(ut.count('88000000-0000-0000-0000-0000000000a1', 'request_urgent') 
          and ut.count('88000000-0000-0000-0000-0000000000a3', 'request_urgent') = 1,
   'MD and Directors: told straight away about the urgent trip');
 select ut.ok(ut.count('88000000-0000-0000-0000-0000000000c1', 'request_urgent') = 0,
-  'Travel Desk: not asked to approve (they still get the usual new request notice)');
+  'Travel Desk: not asked to approve');
 
 -- Duplicates
 select ut.throws($$insert into public.travel_requests (employee_id, origin, destination, departure_date, purpose)
@@ -143,7 +143,9 @@ select ut.ok(ut.audits('md_designated', '88000000-0000-0000-0000-0000000000a1') 
 select ut.login('98000000-0000-0000-0000-0000000000c1');
 select ut.throws($$select public.decide_travel_request('a8000000-0000-0000-0000-000000000001', 'approved', 'ok')$$,
   'Travel Desk: cannot approve an urgent trip');
-select ut.throws($$update public.travel_requests set status = 'approved' where id = 'a8000000-0000-0000-0000-000000000001'$$,
+-- The Travel Desk cannot even see it while it waits (20261205090000), so this changes nothing
+update public.travel_requests set status = 'approved' where id = 'a8000000-0000-0000-0000-000000000001';
+select ut.ok((select status = 'pending' from ut.req('a8000000-0000-0000-0000-000000000001')),
   'Travel Desk: cannot approve it directly');
 
 select ut.login('98000000-0000-0000-0000-0000000000a2');

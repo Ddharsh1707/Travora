@@ -67,7 +67,7 @@ select rq.throws($$select public.decide_travel_request((select id from public.tr
 
 select rq.login('90000000-0000-0000-0000-0000000000e2');
 insert into public.travel_requests (employee_id, origin, destination, departure_date, purpose, travel_type)
-values ('80000000-0000-0000-0000-0000000000e2', 'Delhi', 'Chennai', current_date + 5, 'Audit', 'train');
+values ('80000000-0000-0000-0000-0000000000e2', 'Delhi', 'Chennai', current_date + 15, 'Audit', 'train');
 select rq.ok((select count(*) from public.travel_requests) = 1, 'employee: sees only their own request');
 
 -- ---------------------------------------------------------------------------
