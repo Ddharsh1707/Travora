@@ -102,4 +102,7 @@ done
 "${PSQL[@]}" -f "$HERE/second_sign_in_step_off_test.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261204140000_site_manager_projects.sql"
 "${PSQL[@]}" -f "$HERE/site_manager_projects_test.sql"
+"${PSQL[@]}" -f "$HERE/trip_savings_test.sql"
+"${PSQL[@]}" -f "$HERE/../migrations/20261204160000_trip_savings.sql"
+"${PSQL[@]}" -f "$HERE/trip_savings_test.sql"
 echo "re-ran 000500, 000510, 000520 and 000600"
