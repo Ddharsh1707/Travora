@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   Lock,
   Mail,
   MailCheck,
@@ -30,17 +31,30 @@ import {
   passwordProblems,
   passwordStrength,
   signedInWithLeakedPassword,
+  supabaseFinishSecondStep,
   supabaseFinishSso,
   supabaseResendConfirmation,
   supabaseSignIn,
   supabaseSignInWithGoogle,
+  supabaseSignOut,
   supabaseSignUp,
   takeSignedOutNotice,
 } from "../lib/supabaseAuth";
 import { CaptchaBox } from "../components/CaptchaBox";
 import { isCaptchaEnabled } from "../lib/turnstile";
+import {
+  confirmCode,
+  formatSecret,
+  qrImageSrc,
+  SecondStepNeeded,
+  secondStepPending,
+  startEnrollment,
+  type Enrollment,
+  type SecondStepState,
+} from "../lib/data/secondStep";
 
-type Mode = "signin" | "signup" | "check-email";
+type Mode = "signin" | "signup" | "check-email" | "second-step";
+type PendingStep = Exclude<SecondStepState, { kind: "none" }>;
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -296,6 +310,10 @@ export function LoginPage({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaRound, setCaptchaRound] = useState(0);
   const newCaptcha = () => setCaptchaRound((r) => r + 1);
+  // Second sign-in step (Director / Travel Desk): authenticator app code.
+  const [step, setStep] = useState<PendingStep | null>(null);
+  const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
+  const [code, setCode] = useState("");
   const captchaMissing = isCaptchaEnabled && !captchaToken;
   const CAPTCHA_WAIT = "Please wait a moment for the security check to finish, then try again.";
 
@@ -309,11 +327,61 @@ export function LoginPage({
       setLoading(true);
       supabaseFinishSso()
         .then(onAuthenticated)
-        .catch((err) => setError(err instanceof Error ? err.message : "Google sign-in did not finish. Please try again."))
+        .catch((err) => {
+          if (err instanceof SecondStepNeeded) openSecondStep(err.state);
+          else setError(err instanceof Error ? err.message : "Google sign-in did not finish. Please try again.");
+        })
         .finally(() => setLoading(false));
+    } else {
+      // Signed in with a password earlier but the authenticator code is still owed.
+      void secondStepPending().then((pending) => {
+        if (pending) openSecondStep(pending);
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function openSecondStep(next: PendingStep) {
+    setError("");
+    setCode("");
+    setStep(next);
+    setMode("second-step");
+    setEnrollment(null);
+    if (next.kind === "enroll") {
+      startEnrollment()
+        .then(setEnrollment)
+        .catch((err) => setError(err instanceof Error ? err.message : "Could not start setting up the authenticator app."));
+    }
+  }
+
+  async function handleSecondStep(e: React.FormEvent) {
+    e.preventDefault();
+    if (!step) return;
+    const factorId = step.kind === "verify" ? step.factorId : enrollment?.factorId;
+    if (!factorId) {
+      setError("Please wait for the QR code to appear, then try again.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      await confirmCode(factorId, code);
+      if (step.kind === "enroll") toast.success("Authenticator app is set up. You'll be asked for a code each time you sign in.");
+      onAuthenticated(await supabaseFinishSecondStep());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not check the code. Please try again.");
+      setCode("");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function signInAsSomeoneElse() {
+    await supabaseSignOut();
+    setStep(null);
+    setEnrollment(null);
+    switchMode("signin");
+  }
 
   async function handleGoogle() {
     setError("");
@@ -372,6 +440,11 @@ export function LoginPage({
         onAuthenticated(data);
       }
     } catch (err) {
+      if (err instanceof SecondStepNeeded) {
+        setPassword("");
+        openSecondStep(err.state);
+        return;
+      }
       const msg = err instanceof Error ? err.message : "";
       setError(
         msg.includes("401") || msg.toLowerCase().includes("unauthorized")
@@ -438,11 +511,16 @@ export function LoginPage({
     signin: "Welcome back",
     signup: "Create your account",
     "check-email": "Check your inbox",
+    "second-step": step?.kind === "enroll" ? "Set up your authenticator app" : "Enter your sign-in code",
   };
   const subtitle: Record<Mode, string> = {
     signin: isSupabaseEnabled ? "Sign in with your work email to open your travel workspace." : "Sign in with your employee login to open your travel workspace.",
     signup: "It takes a minute. You'll start with employee access; an admin can add more.",
     "check-email": `We sent a confirmation link to ${email || "your email"}. Click it, then sign in here.`,
+    "second-step":
+      step?.kind === "enroll"
+        ? "Director and Travel Desk sign-ins need a second step: a 6-digit code from an app on your phone. It takes a minute to set up, once."
+        : "Open the authenticator app on your phone and enter the 6-digit code it shows for Trapple.",
   };
 
   return (
@@ -675,6 +753,58 @@ export function LoginPage({
                       </button>
                     </p>
                   </div>
+                )}
+
+                {mode === "second-step" && step && (
+                  <form onSubmit={handleSecondStep} className="auth-form">
+                    {step.kind === "enroll" && (
+                      <>
+                        <ol className="auth-steps">
+                          <li>Install an authenticator app on your phone, such as <strong>Google Authenticator</strong> or <strong>Microsoft Authenticator</strong>.</li>
+                          <li>In the app, tap <strong>+</strong> and scan this QR code.</li>
+                          <li>Type the 6-digit code the app shows for Trapple.</li>
+                        </ol>
+                        <div className="second-step-qr">
+                          {enrollment && qrImageSrc(enrollment.qrCode) ? (
+                            <img src={qrImageSrc(enrollment.qrCode)} alt="QR code to add Trapple to your authenticator app" width={176} height={176} />
+                          ) : (
+                            <RotateCcw size={18} className="animate-spin" aria-label="Loading the QR code" />
+                          )}
+                        </div>
+                        {enrollment && (
+                          <p className="second-step-key">
+                            Can't scan it? In the app choose "Enter a setup key" and type: <code>{formatSecret(enrollment.secret)}</code>
+                          </p>
+                        )}
+                      </>
+                    )}
+                    <Field label="6-digit code" icon={<KeyRound size={16} />}>
+                      {(id) => (
+                        <input
+                          id={id}
+                          value={code}
+                          onChange={(e) => setCode(e.target.value)}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          placeholder="123456"
+                          maxLength={7}
+                          autoFocus
+                          required
+                        />
+                      )}
+                    </Field>
+                    <AnimatePresence>{error && <ErrorBox message={error} />}</AnimatePresence>
+                    <SubmitButton loading={loading} label={step.kind === "enroll" ? "Turn on and sign in" : "Verify and sign in"} loadingLabel="Checking the code…" />
+                    {step.kind === "verify" && (
+                      <p className="auth-sub">Lost or changed your phone? Ask the Director to reset your authenticator app.</p>
+                    )}
+                    <p className="auth-switch">
+                      Not you?{" "}
+                      <button type="button" className="auth-link" onClick={signInAsSomeoneElse}>
+                        Use a different account
+                      </button>
+                    </p>
+                  </form>
                 )}
 
               </motion.div>
