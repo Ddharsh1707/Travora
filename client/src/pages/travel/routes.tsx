@@ -349,13 +349,13 @@ export function TravelPage({ path, user }: { path: string; user: AuthUser }) {
     case "/travel/site-managers":
       return isManager ? <SiteManagers isCeo={user.role === "ADMIN"} /> : null;
     case "/travel/site-team":
-      return user.role === "EMPLOYEE" ? <SiteTeam key="team" name={name} /> : null;
+      return user.role === "EMPLOYEE" ? <SiteTeam key="team" name={name} profileId={profileId} /> : null;
     case "/travel/site-requests":
-      return user.role === "EMPLOYEE" ? <SiteTeam key="requests" name={name} initialTab="requests" /> : null;
+      return user.role === "EMPLOYEE" ? <SiteTeam key="requests" name={name} profileId={profileId} initialTab="requests" /> : null;
     case "/travel/site-history":
-      return user.role === "EMPLOYEE" ? <SiteTeam key="activity" name={name} initialTab="activity" /> : null;
+      return user.role === "EMPLOYEE" ? <SiteTeam key="activity" name={name} profileId={profileId} initialTab="activity" /> : null;
     case "/travel/site-tickets":
-      return user.role === "EMPLOYEE" ? <SiteTeam key="tickets" name={name} initialTab="tickets" /> : null;
+      return user.role === "EMPLOYEE" ? <SiteTeam key="tickets" name={name} profileId={profileId} initialTab="tickets" /> : null;
     case "/travel/home":
       return <EmployeeHome name={name} profileId={profileId} />;
     case "/travel/expenses":

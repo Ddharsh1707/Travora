@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Building2, ClipboardList, Crown, Search, Send, UserMinus, Undo2, X } from "lucide-react";
+import { Building2, ClipboardList, Crown, Plus, Search, Send, UserMinus, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import ModalPortal from "../../components/ModalPortal";
 import { useLiveRefresh } from "../../lib/data/reports";
@@ -12,6 +12,7 @@ import { ActivityList, DemobDetails, DemobStatusBadge, RouteBadge } from "./Site
 import { SiteTickets } from "./SiteTickets";
 import { SiteManagerProjectsCard } from "./SiteManagerProjects";
 import { submitTicketSiteRequest, type SiteTrip } from "../../lib/data/ticketSiteTeam";
+import { NewTripRequestDialog } from "./NewTripRequestDialog";
 
 export type SiteTab = "team" | "requests" | "activity" | "tickets";
 type Tab = SiteTab;
@@ -22,7 +23,7 @@ type Tab = SiteTab;
  * to them. The database only ever returns this site manager's own team and
  * requests. The portal's menu opens it on a tab (`initialTab`).
  */
-export default function SiteTeam({ name, initialTab = "team" }: { name: string; initialTab?: SiteTab }) {
+export default function SiteTeam({ name, profileId, initialTab = "team" }: { name: string; profileId?: string; initialTab?: SiteTab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [requests, setRequests] = useState<DemobRequest[]>([]);
@@ -36,6 +37,8 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
   // A Demobilize or Other request started from a ticket (Tickets tab).
   const [ticketAction, setTicketAction] = useState<{ member: TeamMember; type: RequestType; trip: string } | null>(null);
   const [ticketsKey, setTicketsKey] = useState(0);
+  // The site manager's own trip: the same form employees use on My travel requests.
+  const [tripOpen, setTripOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -86,7 +89,9 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
         eyebrow="SITE MANAGER"
         title="My site team"
         description={`${name ? `${name.split(" ")[0]}, these` : "These"} are the employees the Travel Desk assigned to you. Select employees and send a request. For each request you choose where it goes: MD/Director or Travel Desk.`}
+        actions={profileId ? <button type="button" className="button button-primary" onClick={() => setTripOpen(true)}><Plus size={16} /> New travel request</button> : undefined}
       />
+      {tripOpen && profileId && <NewTripRequestDialog profileId={profileId} onClose={() => setTripOpen(false)} />}
       {error && <ErrorNotice message={error} onRetry={load} />}
       <SiteManagerProjectsCard name={name} />
 
