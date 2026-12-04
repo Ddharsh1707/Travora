@@ -398,7 +398,7 @@ function LoginDialog({ person, onClose, onDone }: { person: Person; onClose: () 
           </>
         ) : (
           <>
-            <p className="text-sm mt-3 opacity-80">They sign in with <strong>{person.email}</strong> and this temporary password. They can change it later with "Forgot password".</p>
+            <p className="text-sm mt-3 opacity-80">They sign in with <strong>{person.email}</strong> and this temporary password. The first time they sign in, they will be asked to choose their own password.</p>
             <label className="field mt-3"><span>Temporary password</span>
               <div className="flex gap-2">
                 <input value={password} onChange={(e) => setPassword(e.target.value)} required minLength={12} maxLength={72} className="flex-1 font-mono" autoComplete="off" />

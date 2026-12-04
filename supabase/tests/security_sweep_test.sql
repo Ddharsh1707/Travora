@@ -204,7 +204,9 @@ declare
     'spend_summary', 'travel_report', 'project_choices', 'location_search', 'dashboard_counts',
     'site_manager_me', 'get_my_sign_in_step',
     -- notifications: each only touches the caller's own inbox and devices
-    'notifications_mark_read', 'push_subscribe', 'push_unsubscribe'];
+    'notifications_mark_read', 'push_subscribe', 'push_unsubscribe',
+    -- temporary passwords: only answers about the caller's own password
+    'my_password_is_temporary'];
   args text;
   checked int := 0;
 begin

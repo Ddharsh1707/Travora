@@ -229,6 +229,30 @@ export async function supabaseSetNewPassword(password: string): Promise<string |
   return null;
 }
 
+/**
+ * A signed-in person changes their own password: on their first sign-in with
+ * a temporary password, or from "Change password". Unlike a reset link, they
+ * stay signed in afterwards.
+ */
+export async function supabaseChangeOwnPassword(password: string): Promise<string | null> {
+  const problems = passwordProblems(password);
+  if (problems.length) return `The password needs ${problems.join(", ")}.`;
+  const { error } = await getSupabase().auth.updateUser({ password });
+  if (!error) return null;
+  return ownPasswordProblem(error);
+}
+
+/** Plain-English message for a failed password change while signed in. */
+export function ownPasswordProblem(error: { message?: string }): string {
+  const message = error.message ?? "";
+  if (weakPasswordReasons(error).includes("pwned")) return LEAKED_PASSWORD;
+  if (/aal2/i.test(message)) return "Confirm the code from your authenticator app first, then change your password.";
+  if (/same|different from the old/i.test(message)) return "Choose a password you have not used before.";
+  if (/reauthenticat|nonce/i.test(message)) return 'For safety, sign out and use "Forgot password?" on the sign-in page to change it.';
+  if (/session|expired|jwt/i.test(message)) return "You have been signed out. Sign in again and try once more.";
+  return message || "Could not change the password. Please try again.";
+}
+
 /* ------------------------------------------------------------------------- */
 /* Self sign-up                                                               */
 /* ------------------------------------------------------------------------- */

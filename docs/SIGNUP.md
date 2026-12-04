@@ -43,6 +43,26 @@ fine for testing but not for a team.
 - Switch on **Enable custom SMTP** and fill in the details from your email
   provider (for example Gmail/Google Workspace, Zoho, Amazon SES, Resend).
 
+Free option with no domain needed (Gmail, about 500 emails a day):
+1. Make a Gmail account just for the app, e.g. `trapple.noreply@gmail.com`.
+2. In that Google account: **Security** → turn on **2-Step Verification**, then
+   open **App passwords**, create one called "Trapple" and copy the 16 letters.
+3. In Supabase **SMTP Settings**: Sender email = that Gmail address,
+   Sender name = `Trapple`, Host = `smtp.gmail.com`, Port = `465`,
+   Username = that Gmail address, Password = the 16-letter app password.
+4. Save, then test: **Forgot password?** on the sign-in page with your own email.
+Keep the app password only in Supabase, never in the repo or in chat.
+
+## Logins the Director or Travel Desk create
+
+- **Employees → Create login** (or **Reset password**) makes a temporary password
+  to send to the employee privately.
+- The first time they sign in with it, Trapple asks them to choose their own
+  password before they can continue (`20261204210000_temporary_passwords.sql`).
+- Anyone can change their password later with the key button in the side menu,
+  or with **Forgot password?** on the sign-in page, which emails a reset link to
+  their login email (needs Step 4 above).
+
 **Step 5. Allow your company's email addresses (required)**
 
 Self sign-up only gives access to email domains on the allowlist. With no
