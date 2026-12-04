@@ -85,6 +85,24 @@ export type TravelRequest = {
   assignment_replied_at?: string | null;
   cab_required?: boolean;
   cab_details?: string | null;
+  // The MD's approval (20261204220000_md_approval_before_ticketing.sql)
+  md_approved_by?: string | null;
+  md_approved_by_name?: string | null;
+  md_approved_at?: string | null;
+  md_approval_skipped?: boolean;
+  // Urgent trips: the MD and a Director both approve (20261204230000_urgent_trip_approvals.sql)
+  is_urgent?: boolean;
+  urgent_since?: string | null;
+  urgent_md_decision?: "approved" | "rejected" | null;
+  urgent_md_by?: string | null;
+  urgent_md_name?: string | null;
+  urgent_md_at?: string | null;
+  urgent_md_comment?: string | null;
+  urgent_dir_decision?: "approved" | "rejected" | null;
+  urgent_dir_by?: string | null;
+  urgent_dir_name?: string | null;
+  urgent_dir_at?: string | null;
+  urgent_dir_comment?: string | null;
   employee?: { full_name: string; employee_id: string; department: string | null; role?: string | null } | null;
   approver?: { full_name: string } | null;
 };
@@ -329,6 +347,24 @@ export async function decideRequest(id: string, decision: "approved" | "rejected
 
 export async function recordReportGenerated(report: "employee_travel_history" | "travel_search" | "travel_report" | "upload_report" | "project_intelligence" | "project_detail" | "employee_intelligence" | "financial_intelligence" | "management_summary" | "period_report" | "project_report" | "employee_report" | "travel_report_bi" | "financial_report" | "data_completeness", employeeId?: string): Promise<void> {
   await getSupabase().rpc("record_report_generated", { p_report: report, p_employee: employeeId ?? null });
+}
+
+/**
+ * Only the MD (Director) approves a request. Until then nothing can be ticketed
+ * or booked; the database enforces the same rule.
+ */
+export function mdApproved(r: Pick<TravelRequest, "md_approved_at" | "md_approval_skipped">): boolean {
+  return !!r.md_approved_at || !!r.md_approval_skipped;
+}
+
+/** True when the Travel Desk may add a ticket or record a booking for the request. */
+export function ticketingAllowed(r: Pick<TravelRequest, "status" | "md_approved_at" | "md_approval_skipped">): boolean {
+  return (r.status === "approved" || r.status === "booked") && mdApproved(r);
+}
+
+/** Only the MD decides, and never their own request. */
+export function canMdDecide(r: Pick<TravelRequest, "status" | "employee_id">, me: { profileId: string; isMd: boolean }): boolean {
+  return me.isMd && r.status === "pending" && r.employee_id !== me.profileId;
 }
 
 /** The database stores who decided as "CEO" / "Admin"; the screens call them Director / Travel Desk. */

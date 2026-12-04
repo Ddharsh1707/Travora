@@ -63,6 +63,8 @@ done
 "${PSQL[@]}" -f "$HERE/../migrations/20261116120000_tenant_isolation_functions.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261116130000_tenant_helpers_new_rows.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261116140000_tenant_definer_revoke_create.sql"
+# Re-running the older files above puts back the old request functions
+"${PSQL[@]}" -f "$HERE/../migrations/20261204220000_md_approval_before_ticketing.sql"
 "${PSQL[@]}" -f "$HERE/requests_pdf_test.sql"
 "${PSQL[@]}" -f "$HERE/delete_reset_test.sql"
 "${PSQL[@]}" -f "$HERE/request_tickets_test.sql"
@@ -91,6 +93,7 @@ done
 "${PSQL[@]}" -f "$HERE/../migrations/20261203190000_assigned_trips.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261203210000_assign_trip_cab.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261203220000_one_time_travellers.sql"
+"${PSQL[@]}" -f "$HERE/../migrations/20261204220000_md_approval_before_ticketing.sql"
 "${PSQL[@]}" -f "$HERE/assigned_trips_test.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261203230000_ticket_site_team_travel_history.sql"
 "${PSQL[@]}" -f "$HERE/ticket_site_team_test.sql"
@@ -111,4 +114,9 @@ done
 "${PSQL[@]}" -f "$HERE/trip_savings_test.sql"
 "${PSQL[@]}" -f "$HERE/../migrations/20261204210000_temporary_passwords.sql"
 "${PSQL[@]}" -f "$HERE/temporary_passwords_test.sql"
+"${PSQL[@]}" -f "$HERE/../migrations/20261204220000_md_approval_before_ticketing.sql"
+"${PSQL[@]}" -f "$HERE/md_approval_test.sql"
+# Re-running 20261204220000 above puts back the one-approval decide_travel_request
+"${PSQL[@]}" -f "$HERE/../migrations/20261204230000_urgent_trip_approvals.sql"
+"${PSQL[@]}" -f "$HERE/urgent_trips_test.sql"
 echo "re-ran 000500, 000510, 000520 and 000600"

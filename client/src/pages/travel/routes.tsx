@@ -381,7 +381,7 @@ export function TravelPage({ path, user }: { path: string; user: AuthUser }) {
     case "/travel/requests":
       return <MyRequests profileId={profileId} />;
     case "/travel/approvals":
-      return isManager ? <RequestsDesk profileId={profileId} isCeo={isCeo} /> : <ApprovalQueue profileId={profileId} />;
+      return isManager ? <RequestsDesk profileId={profileId} isCeo={isCeo} isMd={user.role === "ADMIN"} /> : <ApprovalQueue profileId={profileId} />;
     case "/travel/search":
       return <TravelSearch canManage={canManage} canSeeOthers />;
     case "/travel/employees":

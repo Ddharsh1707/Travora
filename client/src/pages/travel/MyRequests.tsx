@@ -8,6 +8,9 @@ import { AssignmentBadge, RequestDecision, RequestDetails, RequestStatusBadge } 
 import { respondToTrip } from "../../lib/data/assignedTrips";
 import { RequestTickets, useRequestTickets } from "./RequestTickets";
 import ModalPortal from "../../components/ModalPortal";
+import { AlertTriangle } from "lucide-react";
+import { URGENT_DAYS, isUrgentDate } from "../../lib/data/urgentTrips";
+import { UrgentBadge } from "./UrgentParts";
 
 const BLANK = {
   origin: "", destination: "", departure_date: "", return_date: "", purpose: "", travel_type: "flight", estimated_cost: "",
@@ -91,7 +94,8 @@ export default function MyRequests({ profileId }: { profileId: string }) {
     setFormError("");
     try {
       await createMyRequest(profileId, { ...form, estimated_cost: form.estimated_cost === "" ? undefined : form.estimated_cost } as never);
-      toast.success("Request sent to the Director and Travel Desk");
+      if (isUrgentDate(form.departure_date)) toast.success("Urgent request sent straight to the MD and the Directors");
+      else toast.success("Request sent to the Director and Travel Desk");
       setForm(BLANK);
       setOpen(false);
       void load();
@@ -131,7 +135,7 @@ export default function MyRequests({ profileId }: { profileId: string }) {
       )}
 
       <div className="grid gap-3 grid-cols-3">
-        <Stat label="Waiting" value={String(counts.pending)} detail="Not decided yet" />
+        <Stat label="Waiting" value={String(counts.pending)} detail="Pending MD approval" />
         <Stat label="Approved" value={String(counts.approved)} detail="Including booked trips" />
         <Stat label="Rejected" value={String(counts.rejected)} detail="See the reason below" />
       </div>
@@ -151,14 +155,14 @@ export default function MyRequests({ profileId }: { profileId: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="text-base">{r.origin} → {r.destination}</strong>
                 <span className="text-xs opacity-70">{labelFor(r.travel_type)}</span>
-                <span className="ml-auto flex flex-wrap items-center gap-2"><AssignmentBadge r={r} forEmployee /><RequestStatusBadge status={r.status} /></span>
+                <span className="ml-auto flex flex-wrap items-center gap-2"><UrgentBadge r={r} /><AssignmentBadge r={r} forEmployee /><RequestStatusBadge status={r.status} /></span>
               </div>
               <RequestDetails r={r} />
               <div className="border-t pt-3 flex flex-wrap items-start gap-3" style={{ borderColor: "var(--line)" }}>
                 <div className="flex-1 min-w-0"><RequestDecision r={r} /></div>
-                {r.status === "pending" && <button type="button" className="table-action table-action-danger" onClick={() => cancel(r.id)}>Cancel request</button>}
+                {r.status === "pending" && !r.assignment_status && <button type="button" className="table-action table-action-danger" onClick={() => cancel(r.id)}>Cancel request</button>}
               </div>
-              {r.assignment_status === "awaiting" && (r.status === "approved" || r.status === "booked") && (
+              {r.assignment_status === "awaiting" && (r.status === "pending" || r.status === "approved" || r.status === "booked") && (
                 <div className="grid gap-2 md:grid-cols-[1fr_auto] md:items-end border-t pt-3" style={{ borderColor: "var(--line)" }}>
                   <label className="field m-0">
                     <span>{declining === r.id ? "Why can't you take this trip? (the Travel Desk will see it)" : "Note for the Travel Desk (optional)"}</span>
@@ -191,7 +195,7 @@ export default function MyRequests({ profileId }: { profileId: string }) {
             <button type="button" className="icon-button dialog-close" onClick={() => setOpen(false)} aria-label="Close"><X size={18} /></button>
             <span className="card-kicker">TRAVEL REQUEST</span>
             <h2 id="new-request-title">Tell us about your trip</h2>
-            <p className="text-xs opacity-70 mt-1">The Director and the Travel Desk both get this request. The Travel Desk books the tickets once it is approved.</p>
+            <p className="text-xs opacity-70 mt-1">The Director and the Travel Desk both get this request. The MD (Director) approves it, then the Travel Desk books the tickets.</p>
 
             <h3 className="card-kicker mt-4">Journey</h3>
             <div className="grid gap-3 sm:grid-cols-2 mt-2">
@@ -204,6 +208,9 @@ export default function MyRequests({ profileId }: { profileId: string }) {
                   {TIMES_OF_DAY.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
                 </select>
               </label>
+              {isUrgentDate(form.departure_date) && (
+                <p className="sm:col-span-2 text-xs flex items-start gap-1.5 m-0"><AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" /> This trip starts within {URGENT_DAYS} days, so it is urgent: it goes straight to the MD and the Directors, and both the MD and a Director must approve it.</p>
+              )}
               <label className="field"><span>Return date (leave empty for one way)</span><input type="date" value={form.return_date} onChange={set("return_date")} min={form.departure_date || undefined} /></label>
               <label className="field"><span>Return time</span>
                 <select value={form.return_preferred_time} onChange={set("return_preferred_time")} disabled={!form.return_date}>
