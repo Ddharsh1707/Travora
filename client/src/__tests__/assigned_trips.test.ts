@@ -86,7 +86,7 @@ describe("A cab on the employee's own request", () => {
     const noCab = travelRequestInput.parse({ ...trip, cab_details: "Airport to site" });
     assert.equal(noCab.cab_required, false);
     assert.equal(noCab.cab_details, null);
-    const src = read("client/src/pages/travel/MyRequests.tsx");
+    const src = read("client/src/pages/travel/NewTripRequestDialog.tsx");
     assert.match(src, /I need a cab/);
     assert.ok(src.indexOf("I need a hotel") < src.indexOf("I need a cab"), "the cab comes after the hotel");
   });
