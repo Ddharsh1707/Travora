@@ -50,7 +50,7 @@ These details are not in the app and must not be guessed. Fill them in `LEGAL_DE
   (`ap-northeast-1`). The website is served by AWS Amplify.
 - The AI scanner and assistant currently use **Groq**. Gemini and Anthropic can be switched on with
   Supabase secrets. If that changes, update the "Service providers" section.
-- No cookies are set. The browser keeps `trapple-auth` (sign-in, session storage), `trapple_theme`,
+- No cookies are set. The browser keeps `trapple-auth-…` and `trapple-tab-id` (sign-in, one per tab, session storage), `trapple_theme`,
   `trapple_sidebar_collapsed`, `trapple-ai-launcher-hidden` (local storage) and
   `trapple-bi-filters` (session storage). Fonts load from Google Fonts. There is no analytics.
 

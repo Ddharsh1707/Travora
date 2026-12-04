@@ -474,9 +474,9 @@ const cookies: LegalSection[] = [
             <thead><tr><th>Name</th><th>Where</th><th>Purpose</th><th>How long</th></tr></thead>
             <tbody>
               <tr>
-                <td><code>trapple-auth</code></td>
+                <td><code>trapple-auth-…</code>, <code>trapple-tab-id</code></td>
                 <td>Session storage</td>
-                <td>Your signed-in session from our sign-in provider (Supabase), so each page knows who you are.</td>
+                <td>Your signed-in session from our sign-in provider (Supabase), so each page knows who you are. Each browser tab keeps its own.</td>
                 <td>Until you sign out or close the browser tab.</td>
               </tr>
             </tbody>
