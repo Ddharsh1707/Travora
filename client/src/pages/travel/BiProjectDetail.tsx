@@ -71,6 +71,8 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
       .finally(() => setLoading(false));
   }, [projectId, sheetKey, filters]);
   useEffect(() => load(), [load]);
+  // A trip or saving changed on the Travel Desk: the figures follow straight away.
+  useLiveRefresh(["travel_records"], load);
 
   const cur = data?.base_currency ?? "INR";
   const months = useMemo(() => fillMonthGaps(data?.monthly ?? []).map((m) => ({ ...m, label: monthLabel(m.month) })), [data]);
@@ -104,9 +106,10 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
     if (!data) return;
     exportToCsv(`project_${title.replace(/[^a-z0-9]+/gi, "_").toLowerCase()}`,
       ["Travel date", "Return date", "Employee ID", "Employee", "Type", "From", "To", "Provider", "PNR / reference", "Status",
-        "Project", "Purpose", "Cost", "Currency", "Cost status", "Cost lines", "Sheet"],
+        "Project", "Purpose", "Cost", "Currency", "Cost status", "Cost lines", "Sheet", "Savings", "How it was saved"],
       ledger.map((r) => [r.departure_date, r.return_date ?? "", r.employee_code, r.full_name, labelFor(r.category), r.origin ?? "", r.destination ?? "",
-        r.provider ?? "", r.booking_reference ?? "", r.status, r.project_raw ?? "", r.purpose ?? "", r.amount ?? "", r.currency, r.cost_state, r.cost_lines, r.source_sheet ?? ""]));
+        r.provider ?? "", r.booking_reference ?? "", r.status, r.project_raw ?? "", r.purpose ?? "", r.amount ?? "", r.currency, r.cost_state, r.cost_lines, r.source_sheet ?? "",
+        r.savings_amount ?? "", r.savings_reason ?? ""]));
     void recordReportGenerated("project_detail").catch(() => undefined);
   }
 
@@ -158,6 +161,7 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
             <Kpi label="Places" value={count(data.kpis.places)} detail="Distinct destinations" />
           </div>
           <DataQuality kpis={data.kpis} currency={cur} others={data.other_currencies} />
+          {data.kpis.savings !== undefined && <ProjectSavings data={data} currency={cur} />}
 
           <div className="grid gap-4 lg:grid-cols-3">
             <Panel title="Travel by month" note={`Spend in ${cur} (bars), bookings (line)`} className="lg:col-span-2">
@@ -196,13 +200,14 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title={sheetKey ? "Team" : "Who travelled"} note="Open a name for that person's full travel history">
               <table className="bi-table">
-                <thead><tr><th>Employee</th><th className="text-right">Bookings</th><th className="text-right">Spend</th><th>Travel</th></tr></thead>
+                <thead><tr><th>Employee</th><th className="text-right">Bookings</th><th className="text-right">Spend</th>{data.kpis.savings !== undefined && <th className="text-right">Savings</th>}<th>Travel</th></tr></thead>
                 <tbody>
                   {data.employees.map((e) => (
                     <tr key={e.employee_id}>
                       <td><Link href={`/travel/employees/${e.employee_id}`} className="font-semibold hover:underline">{e.full_name}</Link><div className="table-subline">{e.department}</div></td>
                       <td className="text-right">{e.bookings}{e.without_cost > 0 && <div className="table-subline">{e.without_cost} without cost</div>}</td>
                       <td className="text-right">{formatMoney(e.spend, cur)}</td>
+                      {data.kpis.savings !== undefined && <td className="text-right">{e.savings ? formatMoney(e.savings, cur) : <span className="opacity-60">—</span>}</td>}
                       <td className="text-xs whitespace-nowrap">{dateRange(e.first_date, e.last_date)}</td>
                     </tr>
                   ))}
@@ -244,7 +249,7 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
             </div>
             <div className="responsive-table">
               <table>
-                <thead><tr><th>Date</th><th>Traveller</th><th>Trip</th><th>Provider / PNR</th><th>Project</th><th className="text-right">Cost</th></tr></thead>
+                <thead><tr><th>Date</th><th>Traveller</th><th>Trip</th><th>Provider / PNR</th><th>Project</th><th className="text-right">Cost</th>{data.kpis.savings !== undefined && <th>Saved</th>}</tr></thead>
                 <tbody>
                   {ledger.map((r) => (
                     <tr key={r.id}>
@@ -254,6 +259,7 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
                       <td>{r.provider ?? "—"}<div className="table-subline">{r.booking_reference ?? ""}</div></td>
                       <td className="text-xs">{r.project_raw ? `“${r.project_raw}”` : <span className="opacity-60">No project</span>}{r.purpose && <div className="table-subline">{r.purpose}</div>}{r.source_sheet && <div className="table-subline">Sheet: {r.source_sheet}</div>}</td>
                       <td className="text-right whitespace-nowrap"><CostCell amount={r.amount} currency={r.currency} state={r.cost_state} status={r.status} />{r.cost_lines > 1 && <div className="table-subline">{r.cost_lines} charges</div>}</td>
+                      {data.kpis.savings !== undefined && <td className="text-xs">{r.savings_amount ? <><strong>{formatMoney(r.savings_amount, r.currency)}</strong>{r.savings_reason && <div className="table-subline">{r.savings_reason}</div>}</> : <span className="opacity-60">—</span>}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -265,6 +271,44 @@ export default function BiProjectDetail({ projectId, sheetKey = null, isCeo }: {
       {sheetKey && sheet && data?.kpis.bookings === 0 && <ProjectClaimsAndRequests claims={sheet.claims} requests={sheet.requests} currency={cur} />}
       {editing && p && <EditProjectDialog project={p} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />}
     </div>
+  );
+}
+
+/** Money the Travel Desk saved on this project's trips, and how. */
+function ProjectSavings({ data, currency }: { data: ProjectDetail; currency: string }) {
+  const saved = data.ledger.filter((r) => Number(r.savings_amount ?? 0) > 0);
+  const total = data.kpis.savings ?? 0;
+  const spend = data.kpis.spend;
+  // What the trips would have cost without the savings.
+  const share = spend + total > 0 ? Math.round((total / (spend + total)) * 1000) / 10 : 0;
+  return (
+    <Panel title="Savings" note="Typed by the Travel Desk on each trip, with how the money was saved">
+      {saved.length === 0 ? (
+        <p className="text-sm opacity-70">No savings recorded for this project yet. Add one on the Travel Desk: open a trip, then fill in Savings and How was it saved?</p>
+      ) : (
+        <>
+          <div className="grid gap-3 grid-cols-1 sm:grid-cols-3 mb-3">
+            <Kpi label="Total saved" value={formatMoney(total, currency)} detail={share ? `${share}% of what these trips would have cost` : undefined} />
+            <Kpi label="Trips with a saving" value={count(data.kpis.saved_bookings ?? saved.length)} detail={`of ${count(data.kpis.bookings)} bookings`} />
+            <Kpi label="People" value={count(new Set(saved.map((r) => r.employee_id)).size)} detail="Whose trips saved money" />
+          </div>
+          <table className="bi-table">
+            <thead><tr><th>Date</th><th>Traveller</th><th>Trip</th><th className="text-right">Saved</th><th>How it was saved</th></tr></thead>
+            <tbody>
+              {saved.map((r) => (
+                <tr key={r.id}>
+                  <td className="whitespace-nowrap">{formatDate(r.departure_date)}</td>
+                  <td><Link href={`/travel/employees/${r.employee_id}`} className="hover:underline">{r.full_name}</Link><div className="table-subline">{r.employee_code}</div></td>
+                  <td>{routeLabel(r.origin, r.destination)}<div className="table-subline">{labelFor(r.category)}{r.status === "cancelled" ? " · cancelled, not counted" : ""}</div></td>
+                  <td className="text-right whitespace-nowrap font-semibold">{formatMoney(Number(r.savings_amount), r.currency)}</td>
+                  <td>{r.savings_reason ?? <span className="opacity-60">—</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </Panel>
   );
 }
 

@@ -28,6 +28,9 @@ export type TravelRecord = {
   status: "confirmed" | "cancelled" | "completed";
   source: string;
   created_at: string;
+  /** Typed by the Travel Desk: money saved on this booking, and how. */
+  savings_amount?: number | null;
+  savings_reason?: string | null;
 };
 
 export type EmployeeSummary = {
@@ -193,7 +196,15 @@ export const travelRecordInput = z
     currency: z.string().regex(/^[A-Z]{3}$/).default("INR"),
     booking_type: z.enum(["flight", "train", "bus", "cab", "hotel", "multi_modal", "other"]).default("flight"),
     status: z.enum(["confirmed", "cancelled", "completed", "no_show", "reissued", "refunded"]).default("confirmed"),
+    // Savings: left out (undefined) means "do not change"; empty means "no saving".
+    savings_amount: z.preprocess((v) => (v === "" ? null : v),
+      z.coerce.number({ message: "Savings must be a number" }).min(0, "Savings cannot be negative").max(10_000_000, "Savings look too large").nullable()).optional(),
+    savings_reason: z.string().trim().max(500, "Keep how it was saved under 500 characters").nullable().optional()
+      .transform((v) => (v === undefined ? undefined : v ? v : null)),
+    // The project named on the request, when a request is booked.
+    project_raw: z.string().trim().max(200).optional().transform((v) => (v ? v : undefined)),
   })
+  .refine((v) => !v.savings_amount || !!v.savings_reason, { message: "Tell us how the money was saved", path: ["savings_reason"] })
   .refine((v) => v.origin || v.booking_type === "hotel" || v.booking_type === "cab" || v.booking_type === "other", { message: "From is required", path: ["origin"] })
   .refine((v) => !v.return_date || v.return_date >= v.departure_date, { message: "Return date is before the travel date", path: ["return_date"] });
 
@@ -206,8 +217,19 @@ function firstIssue(err: z.ZodError): Error {
 export async function createTravelRecord(input: TravelRecordInput): Promise<void> {
   const parsed = travelRecordInput.safeParse(input);
   if (!parsed.success) throw firstIssue(parsed.error);
-  const { error } = await getSupabase().from("travel_records").insert({ ...parsed.data, source: "manual" });
+  // No saving typed: leave the columns out, so a new trip saves even before the savings update reaches the database.
+  const { savings_amount, savings_reason, ...rest } = parsed.data;
+  const row = savings_amount == null && savings_reason == null ? rest : { ...rest, savings_amount, savings_reason };
+  const { error } = await getSupabase().from("travel_records").insert({ ...row, source: "manual" });
   if (error) throw friendlyError(error, "Could not save the trip.");
+}
+
+/** The saving on one trip, for the edit form (the trip lists do not carry it). */
+export async function getTripSavings(id: string): Promise<{ savings_amount: number | null; savings_reason: string | null }> {
+  const { data, error } = await getSupabase().from("travel_records").select("savings_amount, savings_reason").eq("id", id).maybeSingle();
+  if (error) throw friendlyError(error, "Could not load the savings for this trip.");
+  const row = (data ?? {}) as { savings_amount?: number | string | null; savings_reason?: string | null };
+  return { savings_amount: row.savings_amount == null ? null : Number(row.savings_amount), savings_reason: row.savings_reason ?? null };
 }
 
 export async function updateTravelRecord(id: string, input: TravelRecordInput): Promise<void> {
