@@ -68,12 +68,15 @@ select nt.ok((select count(*) = 2 from public.notifications), 'Travel Desk: sees
 select nt.ok((select bool_and(body like 'Ravi Kumar · Hyderabad → %' and link = '/travel/approvals') from public.notifications),
   'Travel Desk: text names the employee and route, links to Travel requests');
 
+-- Only the MD (Director) approves (20261204180000_md_approval_before_ticketing.sql)
+select nt.login('93000000-0000-0000-0000-0000000000a1');
 select public.decide_travel_request('a3000000-0000-0000-0000-000000000001', 'approved', 'Go ahead');
 select nt.ok(nt.count('83000000-0000-0000-0000-0000000000e1', 'request_approved') = 1, 'approved: employee told');
-select nt.ok(nt.count('83000000-0000-0000-0000-0000000000a1', 'request_approved') = 1, 'approved: Director told it is ready to book');
-select nt.ok(nt.count('83000000-0000-0000-0000-0000000000c1', 'request_approved') = 0, 'approved: not the Travel Desk who approved');
+select nt.ok(nt.count('83000000-0000-0000-0000-0000000000c1', 'request_approved') = 1, 'approved: Travel Desk told it is ready to book');
+select nt.ok(nt.count('83000000-0000-0000-0000-0000000000a1', 'request_approved') = 0, 'approved: not the MD who approved');
 
 -- Ticket attached to the approved request
+select nt.login('93000000-0000-0000-0000-0000000000c1');
 insert into public.documents (employee_id, travel_request_id, document_type, storage_path, original_filename, mime_type)
 values ('83000000-0000-0000-0000-0000000000e1', 'a3000000-0000-0000-0000-000000000001', 'flight_ticket',
   '83000000-0000-0000-0000-0000000000e1/b3000000-0000-0000-0000-000000000001.pdf', 'ticket.pdf', 'application/pdf');

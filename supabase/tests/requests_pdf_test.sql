@@ -78,23 +78,28 @@ select rq.ok((select count(*) from public.travel_requests where status = 'pendin
 select rq.login('90000000-0000-0000-0000-0000000000c1');
 select rq.ok((select count(*) from public.travel_requests where status = 'pending') = 2, 'Admin: sees the same pending requests');
 
--- Admin decides first
-select rq.throws($$select public.decide_travel_request((select id from public.travel_requests where purpose = 'Audit'), 'rejected', '  ')$$,
-  'Admin: a rejection needs a reason');
-select public.decide_travel_request((select id from public.travel_requests where purpose = 'Site visit'), 'approved', 'Book the morning flight');
-select rq.ok((select status = 'approved' and decided_by_name = 'Office Admin' and decided_by_role = 'Admin'
-                 and decision_comment = 'Book the morning flight' and decided_at is not null
-                from public.travel_requests where purpose = 'Site visit'), 'Admin: approval saved with who, when and why');
-
--- CEO is second: refused, with who decided
+-- Only the MD (Director) decides (20261204180000_md_approval_before_ticketing.sql)
+select rq.throws($$select public.decide_travel_request((select id from public.travel_requests where purpose = 'Site visit'), 'approved', 'Book it')$$,
+  'Travel Desk: cannot approve, only the MD can');
+select rq.throws($$select public.decide_travel_request((select id from public.travel_requests where purpose = 'Audit'), 'rejected', 'No')$$,
+  'Travel Desk: cannot reject either');
 select rq.login('90000000-0000-0000-0000-0000000000a1');
+select rq.throws($$select public.decide_travel_request((select id from public.travel_requests where purpose = 'Audit'), 'rejected', '  ')$$,
+  'MD: a rejection needs a reason');
+select public.decide_travel_request((select id from public.travel_requests where purpose = 'Site visit'), 'approved', 'Book the morning flight');
+select rq.ok((select status = 'approved' and decided_by_name = 'Chief Exec' and decided_by_role = 'CEO'
+                 and decision_comment = 'Book the morning flight' and decided_at is not null
+                 and md_approved_by_name = 'Chief Exec' and md_approved_at is not null
+                from public.travel_requests where purpose = 'Site visit'), 'MD: approval saved with who, when and why');
+
+-- A second decision is refused, with who decided
 do $$
 begin
   perform public.decide_travel_request((select id from public.travel_requests where purpose = 'Site visit'), 'rejected', 'No');
   raise exception 'FAIL: second decision was accepted';
 exception when others then
-  if sqlerrm not like 'This request was already approved by Office Admin%' then raise exception 'FAIL: wrong message %', sqlerrm; end if;
-  raise notice 'ok - CEO: a request already decided by the Admin is refused (%)', sqlerrm;
+  if sqlerrm not like 'This request was already approved by Chief Exec%' then raise exception 'FAIL: wrong message %', sqlerrm; end if;
+  raise notice 'ok - MD: a request already decided is refused (%)', sqlerrm;
 end $$;
 select public.decide_travel_request((select id from public.travel_requests where purpose = 'Audit'), 'rejected', 'Use video call');
 
@@ -104,13 +109,13 @@ select rq.ok((select status = 'rejected' and decided_by_name = 'Chief Exec' and 
                 from public.travel_requests where purpose = 'Audit'), 'employee: sees the CEO''s rejection and reason');
 select rq.ok((select count(*) from public.approvals) = 1, 'employee: sees the approval history of their own request');
 
--- An Admin cannot decide for another Admin or the CEO
+-- A Travel Desk member's own request also waits for the MD
 select rq.login('90000000-0000-0000-0000-0000000000c2');
 insert into public.travel_requests (employee_id, origin, destination, departure_date, purpose, travel_type)
 values ('80000000-0000-0000-0000-0000000000c2', 'Pune', 'Goa', current_date + 3, 'Vendor meet', 'flight');
 select rq.login('90000000-0000-0000-0000-0000000000c1');
-select rq.allows($$select public.decide_travel_request((select id from public.travel_requests where purpose = 'Vendor meet'), 'approved')$$,
-  'Travel Desk: can decide another Travel Desk request');
+select rq.throws($$select public.decide_travel_request((select id from public.travel_requests where purpose = 'Vendor meet'), 'approved')$$,
+  'Travel Desk: cannot decide another Travel Desk request');
 select rq.login('90000000-0000-0000-0000-0000000000a1');
 select public.decide_travel_request((select id from public.travel_requests where purpose = 'Vendor meet'), 'approved');
 select rq.ok((select status = 'approved' from public.travel_requests where purpose = 'Vendor meet'), 'CEO: can decide an Admin''s request');

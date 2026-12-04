@@ -39,8 +39,10 @@ insert into public.travel_requests (id, employee_id, origin, destination, depart
 
 set local role authenticated;
 
-select tk.login('91000000-0000-0000-0000-0000000000c1');
+-- Only the MD (Director) approves (20261204180000_md_approval_before_ticketing.sql)
+select tk.login('91000000-0000-0000-0000-0000000000a1');
 select public.decide_travel_request('a1000000-0000-0000-0000-000000000001', 'approved', 'Go ahead');
+select tk.login('91000000-0000-0000-0000-0000000000c1');
 
 -- Admin attaches the ticket to the approved request
 insert into public.documents (employee_id, travel_request_id, document_type, storage_path, original_filename, mime_type)

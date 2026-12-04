@@ -48,8 +48,11 @@ select public.site_manager_set('86000000-0000-0000-0000-0000000000b1', true);
 select public.site_manager_set('86000000-0000-0000-0000-0000000000b2', true);
 select public.site_manager_assign('86000000-0000-0000-0000-0000000000b1', array['86000000-0000-0000-0000-0000000000e1']::uuid[]);
 select public.site_manager_assign('86000000-0000-0000-0000-0000000000b2', array['86000000-0000-0000-0000-0000000000e2']::uuid[]);
+-- Only the MD (Director) approves (20261204180000_md_approval_before_ticketing.sql)
+select tst.login('96000000-0000-0000-0000-0000000000a1');
 select public.decide_travel_request('a6000000-0000-0000-0000-000000000001', 'approved', 'Go ahead');
 select public.decide_travel_request('a6000000-0000-0000-0000-000000000002', 'approved', 'Go ahead');
+select tst.login('96000000-0000-0000-0000-0000000000c1');
 
 -- An older passport and ticket, then the new ticket on the approved request
 insert into public.documents (employee_id, document_type, storage_path, original_filename, mime_type, created_at) values

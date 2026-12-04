@@ -59,10 +59,11 @@ select at.ok(public.assign_trip(
     "hotel_required": true, "hotel_city": "Paradip", "hotel_check_in": "2026-12-20", "hotel_check_out": "2026-12-24"}'::jsonb) = 2,
   'desk: one trip assigned to two people');
 
-select at.ok((select status = 'approved' and assignment_status = 'awaiting' and assigned_by_name = 'Arjun Desk'
-                     and decided_by_role = 'Admin' and hotel_city = 'Paradip'
+-- A trip the Travel Desk assigns waits for the MD (20261204180000_md_approval_before_ticketing.sql)
+select at.ok((select status = 'pending' and assignment_status = 'awaiting' and assigned_by_name = 'Arjun Desk'
+                     and decided_by_role is null and md_approved_at is null and hotel_city = 'Paradip'
                 from at.req('85000000-0000-0000-0000-0000000000e1')),
-  'each person gets an approved request waiting for them, with the hotel');
+  'each person gets a request pending MD approval, waiting for them, with the hotel');
 select at.ok((select (at.req('85000000-0000-0000-0000-0000000000e1')).assignment_group
                    = (at.req('85000000-0000-0000-0000-0000000000e2')).assignment_group),
   'both requests share one assignment group');
@@ -95,8 +96,8 @@ select at.ok(public.assign_trip(array['85000000-0000-0000-0000-0000000000e3']::u
 select at.ok((select workforce_type = 'temporary_worker' and user_id is null and employee_id like 'ONE-%' and contact_phone = '+91 98480 11111'
                 from at.guest('Ramesh Gupta (Consultant)')),
   'a typed name becomes a temporary worker with no login');
-select at.ok((select assignment_status = 'not_asked' and status = 'approved' from at.req((at.guest('Lakshmi Rao')).id)),
-  'no login: not asked to accept, ready to book');
+select at.ok((select assignment_status = 'not_asked' and status = 'pending' from at.req((at.guest('Lakshmi Rao')).id)),
+  'no login: not asked to accept, waits for the MD');
 select at.ok((select assignment_status = 'awaiting' from at.req('85000000-0000-0000-0000-0000000000e3')),
   'the employee with a login is still asked');
 select at.ok(at.count('85000000-0000-0000-0000-0000000000a1', 'request_submitted') = 0,
@@ -152,7 +153,8 @@ select at.login('95000000-0000-0000-0000-0000000000a1');
 select at.ok(public.assign_trip(array['85000000-0000-0000-0000-0000000000c1']::uuid[],
   '{"origin": "Hyderabad", "destination": "Chennai", "departure_date": "2026-12-15", "purpose": "Vendor meeting"}'::jsonb) = 1,
   'Director: can assign a trip to the Travel Desk');
-select at.ok((select decided_by_role = 'CEO' from at.req('85000000-0000-0000-0000-0000000000c1')), 'decided by the Director');
+select at.ok((select decided_by_role = 'CEO' and status = 'approved' and md_approved_at is not null
+                from at.req('85000000-0000-0000-0000-0000000000c1')), 'decided by the Director: counts as MD approved');
 
 -- An employee cannot assign trips
 select at.login('95000000-0000-0000-0000-0000000000e3');
@@ -177,9 +179,9 @@ select at.ok((select assignment_status = 'awaiting' from at.req('85000000-0000-0
 -- 2. Employees answer
 -- ---------------------------------------------------------------------------
 select at.login('95000000-0000-0000-0000-0000000000e1');
-select at.ok((select assignment_status = 'accepted' and status = 'approved'
+select at.ok((select assignment_status = 'accepted' and status = 'pending'
                 from public.respond_to_trip((at.req('85000000-0000-0000-0000-0000000000e1')).id, true, 'Will be there')),
-  'Bala accepts: still approved, ready to book');
+  'Bala accepts while it waits for the MD: still pending');
 select at.ok(at.count('85000000-0000-0000-0000-0000000000c1', 'trip_accepted') = 1, 'desk told it was accepted');
 select at.ok(at.count('85000000-0000-0000-0000-0000000000a1', 'trip_accepted') = 1, 'Director told it was accepted');
 select at.throws(format('select public.respond_to_trip(%L, false, %L)', (at.req('85000000-0000-0000-0000-0000000000e1')).id, 'Changed my mind'),
