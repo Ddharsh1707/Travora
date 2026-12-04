@@ -10,6 +10,7 @@ import {
 import { Empty, ErrorNotice, Loading, PageHeader, Stat, formatDate } from "./common";
 import { ActivityList, DemobDetails, DemobStatusBadge, RouteBadge } from "./SiteParts";
 import { SiteTickets } from "./SiteTickets";
+import { SiteManagerProjectsCard } from "./SiteManagerProjects";
 import { submitTicketSiteRequest, type SiteTrip } from "../../lib/data/ticketSiteTeam";
 
 export type SiteTab = "team" | "requests" | "activity" | "tickets";
@@ -87,6 +88,7 @@ export default function SiteTeam({ name, initialTab = "team" }: { name: string; 
         description={`${name ? `${name.split(" ")[0]}, these` : "These"} are the employees the Travel Desk assigned to you. Select employees and send a request. For each request you choose where it goes: MD/Director or Travel Desk.`}
       />
       {error && <ErrorNotice message={error} onRetry={load} />}
+      <SiteManagerProjectsCard name={name} />
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Stat label="On my team" value={String(team.length)} />
