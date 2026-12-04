@@ -66,12 +66,20 @@ const cabInput = z
 export type AssignedTripInput = TravelRequestInput & { cab_required?: boolean; cab_details?: string };
 
 /** Checks the people and the trip. Returns what assign_trip() is sent, or throws a readable error. */
+/** From / To on an assigned trip: letters only (any language), with spaces and the . - ' ( ) found in place names. No digits. */
+const PLACE_NOT_ALLOWED = new RegExp("[^\\p{L}\\p{M} .'()-]", "gu");
+export function lettersOnlyPlace(value: string): string {
+  return value.replace(PLACE_NOT_ALLOWED, "");
+}
+
 export function prepareAssignment(employeeIds: string[], trip: AssignedTripInput, guests: OneTimeTraveller[] = []): { p_employees: string[]; p_trip: Record<string, unknown> } {
   const people = peopleInput.safeParse(employeeIds);
   if (!people.success) throw new Error(people.error.issues[0]?.message ?? "Choose at least one employee");
   const oneTime = cleanGuests(guests);
   if (people.data.length + oneTime.length === 0) throw new Error("Choose at least one employee, or type the name of a one-time traveller");
   if (people.data.length + oneTime.length > MAX_PEOPLE_PER_ASSIGNMENT) throw new Error(`Choose at most ${MAX_PEOPLE_PER_ASSIGNMENT} people at a time`);
+  if (lettersOnlyPlace(trip.origin ?? "") !== (trip.origin ?? "")) throw new Error("From can only have letters, not numbers.");
+  if (lettersOnlyPlace(trip.destination ?? "") !== (trip.destination ?? "")) throw new Error("To can only have letters, not numbers.");
   const parsed = travelRequestInput.safeParse(trip);
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Some trip details are not valid.");
   const cab = cabInput.safeParse({ cab_required: trip.cab_required ?? false, cab_details: trip.cab_details });

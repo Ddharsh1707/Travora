@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { MAX_PEOPLE_PER_ASSIGNMENT, assignmentLabel, cleanGuests, prepareAssignment } from "../lib/data/assignedTrips.ts";
+import { MAX_PEOPLE_PER_ASSIGNMENT, assignmentLabel, cleanGuests, lettersOnlyPlace, prepareAssignment } from "../lib/data/assignedTrips.ts";
 
 const root = path.resolve(process.cwd());
 const read = (f: string) => fs.readFileSync(path.join(root, f), "utf8");
@@ -121,5 +121,19 @@ describe("Assigned trips in the database", () => {
   test("the screens offer it", () => {
     assert.match(read("client/src/pages/travel/RequestsDesk.tsx"), /Assign a trip/);
     assert.match(read("client/src/pages/travel/MyRequests.tsx"), /respondToTrip/);
+  });
+});
+
+describe("Assigning a trip: From and To take letters only", () => {
+  test("digits and symbols are dropped as they are typed", () => {
+    assert.equal(lettersOnlyPlace("Hyderabad123"), "Hyderabad");
+    assert.equal(lettersOnlyPlace("New Delhi"), "New Delhi");
+    assert.equal(lettersOnlyPlace("Chennai Central (MAS)"), "Chennai Central (MAS)");
+    assert.equal(lettersOnlyPlace("St. Thomas Mount-1#"), "St. Thomas Mount-");
+    assert.equal(lettersOnlyPlace("4567"), "");
+  });
+  test("a place with numbers is refused before it is sent", () => {
+    assert.throws(() => prepareAssignment([A], { ...trip, origin: "Hyd 9" }), /From can only have letters/);
+    assert.throws(() => prepareAssignment([A], { ...trip, destination: "Paradip2" }), /To can only have letters/);
   });
 });
