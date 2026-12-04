@@ -42,7 +42,8 @@ alter table private.sign_in_settings enable row level security;
 revoke all on private.sign_in_settings from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- 2. Helpers
+-- 2. Helpers (not security definer: they run with the rights of the
+--    permission helpers that call them)
 -- ---------------------------------------------------------------------------
 -- The assurance level of the caller's sign-in token ('aal1' or 'aal2').
 -- Read straight from the token claims, as auth.jwt() does.
@@ -56,7 +57,7 @@ $$;
 
 create or replace function private.second_step_switched_on()
 returns boolean
-language sql stable security definer
+language sql stable
 set search_path = ''
 as $$
   select coalesce((select s.second_step_for_leaders from private.sign_in_settings s where s.id), true)
@@ -65,7 +66,7 @@ $$;
 -- Does this role have to use the second step?
 create or replace function private.role_needs_second_step(p_role public.app_role)
 returns boolean
-language sql stable security definer
+language sql stable
 set search_path = ''
 as $$
   select coalesce(p_role::text in ('admin', 'company_admin'), false) and private.second_step_switched_on()
@@ -131,6 +132,11 @@ declare
   v_removed integer := 0;
 begin
   if not private.is_manager() or not private.can_manage_person(p_profile_id) then
+    raise exception 'Not allowed' using errcode = '42501';
+  end if;
+  -- Only the Director resets a Director's or Travel Desk member's authenticator.
+  if private.current_app_role()::text <> 'admin'
+     and exists (select 1 from public.profiles p where p.id = p_profile_id and private.is_leadership_role(p.role)) then
     raise exception 'Not allowed' using errcode = '42501';
   end if;
   if p_profile_id = private.current_profile_id() then
@@ -205,9 +211,17 @@ as $$
     -- sign-in security: auth.sessions, auth.users and pg_net (20261203170000)
     'private.end_sessions_on_access_change', 'private.on_new_session',
     -- second sign-in step (20261204100000)
-    'private.second_step_switched_on', 'private.role_needs_second_step',
     'public.get_my_sign_in_step', 'public.admin_reset_second_step'
   ]
+$$;
+
+-- An older migration run again (its owner loop) could have handed these to
+-- the restricted role; give them back to the owner that runs this migration.
+do $$
+begin
+  execute format('alter function public.get_my_sign_in_step() owner to %I', current_user);
+  execute format('alter function public.admin_reset_second_step(uuid) owner to %I', current_user);
+end;
 $$;
 
 notify pgrst, 'reload schema';
