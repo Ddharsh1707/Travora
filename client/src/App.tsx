@@ -12,8 +12,7 @@ import { TravelPage, isTravelPathAllowed, travelHomeFor, travelNavCategories, tr
 import { NavRail } from "./components/NavRail";
 import { SupabaseNotificationBell } from "./components/SupabaseNotificationBell";
 import { onSupabaseSignedOut, supabaseRestoreSession, supabaseSignOut } from "./lib/supabaseAuth";
-import { AUTH_EXPIRED_EVENT, clearAuth, getStoredUser, getToken, isValidAuthUser, travelRequestsApi, dashboardApi, employeesApi, bookingsApi, bulkBookingsApi, notificationsApi, healthApi, manualCloudSync, REGISTERED_EMPLOYEES, spendReportsApi, type ExecutiveSpendOverview, type AuthUser, type Role, type BulkBookingRecord, type BulkBookingPassenger, type EmployeeRecord } from "./lib/api";
-import { CommandPalette } from "./components/CommandPalette";
+import { AUTH_EXPIRED_EVENT, clearAuth, getStoredUser, getToken, isValidAuthUser, travelRequestsApi, dashboardApi, employeesApi, bookingsApi, bulkBookingsApi, notificationsApi, healthApi, REGISTERED_EMPLOYEES, spendReportsApi, type ExecutiveSpendOverview, type AuthUser, type Role, type BulkBookingRecord, type BulkBookingPassenger, type EmployeeRecord } from "./lib/api";
 import { Logo } from "./components/Logo";
 import { SiteFooter } from "./components/SiteFooter";
 import { isLegalPath } from "./pages/legal/legalInfo";
@@ -438,22 +437,9 @@ function SidebarPipes() {
   );
 }
 
-function Topbar({ onMenu, onOpenSearch, meta, user }: { onMenu: () => void; onOpenSearch: () => void; meta: { title: string }; user: AuthUser }) {
+function Topbar({ onMenu, meta, user }: { onMenu: () => void; meta: { title: string }; user: AuthUser }) {
   const { theme, toggleTheme } = useTheme();
-  const [syncing, setSyncing] = useState(false);
   const initials = (user.username || "Trapple").slice(0, 2).toUpperCase();
-
-  const handleSyncClick = async () => {
-    setSyncing(true);
-    try {
-      const res = await manualCloudSync();
-      toast.success(res.count > 0 ? `Synced with cloud! ${res.count} update(s) applied.` : "Cloud data is fully up-to-date and synced across devices.");
-    } catch {
-      toast.success("Cloud data is synchronized.");
-    } finally {
-      setTimeout(() => setSyncing(false), 500);
-    }
-  };
 
   return (
     <header className="topbar">
@@ -470,43 +456,6 @@ function Topbar({ onMenu, onOpenSearch, meta, user }: { onMenu: () => void; onOp
         </div>
       </div>
       <div className="topbar-actions">
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          className="topbar-search hidden sm:flex items-center gap-2 px-3 py-1.5 text-xs transition-all"
-          title="Press Cmd+K to search"
-        >
-          <Search size={14} />
-          <span>Search or Cmd+K</span>
-          <kbd className="px-1.5 py-0.5 rounded text-[10px]">⌘K</kbd>
-        </button>
-        <button
-          type="button"
-          className="icon-button sm:hidden"
-          onClick={onOpenSearch}
-          aria-label="Open command palette"
-        >
-          <Search size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new CustomEvent("open-trapple-ai"))}
-          className="topbar-ai flex items-center gap-1.5 px-2.5 py-1.5 text-xs transition-all"
-          title="Open Trapple AI Assistant"
-          aria-label="Ask AI"
-        >
-          <Sparkles size={13} />
-          <span className="hidden md:inline">Ask AI</span>
-        </button>
-        <button
-          type="button"
-          className="sync-live-button"
-          onClick={handleSyncClick}
-          title="Click to sync latest data across all devices"
-        >
-          <RotateCcw size={13} className={syncing ? "animate-spin" : ""} />
-          <span className="hidden sm:inline">{syncing ? "Syncing…" : "Cloud Synced"}</span>
-        </button>
         <button
           className="icon-button theme-toggle"
           title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
@@ -554,7 +503,6 @@ function NotificationBell() {
 function AppShell({ children, role, user, onLogout }: { children: ReactNode; role: Role; user: AuthUser; onLogout: () => void }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return (localStorage.getItem("trapple_sidebar_collapsed") ?? localStorage.getItem("travora_sidebar_collapsed")) === "true";
@@ -583,7 +531,6 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
   if (useRail) {
     return (
       <div className="app-shell rail-shell">
-        <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} user={user} onLogout={onLogout} />
         <div className={`sidebar-overlay ${mobileOpen ? "visible" : ""}`} onClick={() => setMobileOpen(false)} />
         <div className={`sidebar-drawer rail-drawer ${mobileOpen ? "open" : ""}`}>
           <NavRail {...railProps} variant="drawer" logo={<Logo />} onClose={() => setMobileOpen(false)} />
@@ -591,14 +538,13 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
         <div className="desktop-sidebar rail-slot">
           <NavRail {...railProps} variant="rail" logo={<Logo compact />} />
         </div>
-        <ShellMain location={location} meta={meta} user={user} onMenu={() => setMobileOpen(true)} onOpenSearch={() => setSearchOpen(true)} collapsed={false}>{children}</ShellMain>
+        <ShellMain location={location} meta={meta} user={user} onMenu={() => setMobileOpen(true)} collapsed={false}>{children}</ShellMain>
         <Suspense fallback={null}><TrappleAIFloatingChat user={user} role={role} currentPath={path} /></Suspense>
       </div>
     );
   }
   return (
     <div className="app-shell">
-      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} user={user} onLogout={onLogout} />
       <div className={`sidebar-overlay ${mobileOpen ? "visible" : ""}`} onClick={() => setMobileOpen(false)} />
       <div className={`sidebar-drawer ${mobileOpen ? "open" : ""}`}>
         <LayoutGroup id="mobile-nav">
@@ -617,18 +563,18 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
           />
         </LayoutGroup>
       </div>
-      <ShellMain location={location} meta={meta} user={user} onMenu={() => setMobileOpen(true)} onOpenSearch={() => setSearchOpen(true)} collapsed={collapsed}>{children}</ShellMain>
+      <ShellMain location={location} meta={meta} user={user} onMenu={() => setMobileOpen(true)} collapsed={collapsed}>{children}</ShellMain>
       <Suspense fallback={null}><TrappleAIFloatingChat user={user} role={role} currentPath={path} /></Suspense>
     </div>
   );
 }
 
 /** Top bar, route progress line and the animated page area. */
-function ShellMain({ children, location, meta, user, onMenu, onOpenSearch, collapsed }: { children: ReactNode; location: string; meta: { eyebrow: string; title: string; description?: string }; user: AuthUser; onMenu: () => void; onOpenSearch: () => void; collapsed: boolean }) {
+function ShellMain({ children, location, meta, user, onMenu, collapsed }: { children: ReactNode; location: string; meta: { eyebrow: string; title: string; description?: string }; user: AuthUser; onMenu: () => void; collapsed: boolean }) {
   return (
     <div className={`app-main site-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <div className="relative">
-        <Topbar onMenu={onMenu} onOpenSearch={onOpenSearch} meta={meta} user={user} />
+        <Topbar onMenu={onMenu} meta={meta} user={user} />
         <motion.div
           key={`progress-${location}`}
           className="route-progress"
