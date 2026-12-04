@@ -7,7 +7,7 @@ import {
 } from "../../lib/data/documents";
 import { analyzeInBackground } from "./analyzeToast";
 import { useLiveRefresh } from "../../lib/data/reports";
-import type { TravelRequest } from "../../lib/data/travel";
+import { ticketingAllowed, type TravelRequest } from "../../lib/data/travel";
 import { formatDate } from "./common";
 
 /** Statuses where a ticket can be added: the trip has been approved. */
@@ -55,7 +55,7 @@ export function useRequestTickets(requests: TravelRequest[]) {
 }
 
 /** Ticket list for one request, with an upload button for the Director / Travel Desk. */
-export function RequestTickets({ request, docs, canUpload, onUploaded }: {
+export function RequestTickets({ request, docs, canUpload: mayUpload, onUploaded }: {
   request: TravelRequest;
   docs: TravelDocument[];
   canUpload: boolean;
@@ -66,6 +66,9 @@ export function RequestTickets({ request, docs, canUpload, onUploaded }: {
   const input = useRef<HTMLInputElement>(null);
 
   if (!TICKET_READY.has(request.status)) return null;
+  // No ticket before the MD has approved (the database refuses it too).
+  if (mayUpload && !ticketingAllowed(request) && docs.length === 0) return null;
+  const canUpload = mayUpload && ticketingAllowed(request);
   if (!canUpload && docs.length === 0) {
     return (
       <p className="text-xs opacity-70 flex items-center gap-1.5">

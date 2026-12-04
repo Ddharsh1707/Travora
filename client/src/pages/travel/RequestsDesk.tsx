@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { CheckCircle2, Plane, Search, Send, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useLiveRefresh } from "../../lib/data/reports";
-import { decideRequest, listAllRequests, type RequestStatus, type TravelRequest } from "../../lib/data/travel";
+import { canMdDecide, decideRequest, listAllRequests, ticketingAllowed, type RequestStatus, type TravelRequest } from "../../lib/data/travel";
 import { Empty, ErrorNotice, Loading, PageHeader, Stat, formatDate } from "./common";
 import { RequestDecision, RequestDetails, RequestStatusBadge } from "./RequestParts";
 import { TravelRecordDialog } from "./TravelRecordDialog";
@@ -13,7 +13,7 @@ import { AssignmentBadge } from "./RequestParts";
 import { SiteActionNotice, useTicketSiteStatus } from "./TravelHistory";
 
 const TABS: Array<{ key: RequestStatus | "all"; label: string }> = [
-  { key: "pending", label: "Waiting for a decision" },
+  { key: "pending", label: "Pending MD approval" },
   { key: "approved", label: "Approved, add ticket" },
   { key: "booked", label: "Booked" },
   { key: "rejected", label: "Rejected" },
@@ -22,10 +22,11 @@ const TABS: Array<{ key: RequestStatus | "all"; label: string }> = [
 
 /**
  * Travel requests for the Director and the Travel Desk. Both see the same list at the
- * same time; whoever decides first wins and the other sees the result live.
- * The database re-checks every decision (nobody decides their own request).
+ * same time. Only the MD (the Director, isMd) approves or rejects; the Travel Desk adds
+ * tickets and bookings once the MD has approved. The database re-checks all of it
+ * (20261204180000_md_approval_before_ticketing.sql).
  */
-export default function RequestsDesk({ profileId, isCeo }: { profileId: string; isCeo: boolean }) {
+export default function RequestsDesk({ profileId, isMd = false }: { profileId: string; isCeo: boolean; isMd?: boolean }) {
   const [rows, setRows] = useState<TravelRequest[]>([]);
   const [tab, setTab] = useState<RequestStatus | "all">("pending");
   const [q, setQ] = useState("");
@@ -84,22 +85,21 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
     }
   }
 
-  // Nobody decides their own request; the database checks every decision too.
-  const canDecide = (r: TravelRequest) =>
-    r.employee_id !== profileId && (isCeo || !["admin", "company_admin"].includes(r.employee?.role ?? ""));
+  // Only the MD decides, never their own request; the database checks every decision too.
+  const canDecide = (r: TravelRequest) => canMdDecide(r, { profileId, isMd });
 
   return (
     <div className="page-stack animate-page">
       <PageHeader
         eyebrow="DIRECTOR & TRAVEL DESK"
         title="Travel requests"
-        description="Every employee request reaches the Director and the Travel Desk at the same time. Whoever decides first, the employee sees the decision and your comment straight away."
+        description="Every employee request reaches the Director and the Travel Desk at the same time. Only the MD (Director) can approve or reject it. Once the MD approves, the Travel Desk adds the ticket and the employee sees it straight away."
         actions={<button type="button" className="button button-primary" onClick={() => setAssigning(true)}><Send size={16} /> Assign a trip</button>}
       />
       {error && <ErrorNotice message={error} onRetry={load} />}
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <Stat label="Waiting" value={String(counts.pending ?? 0)} detail="Need a decision" />
+        <Stat label="Waiting" value={String(counts.pending ?? 0)} detail={isMd ? "Need your approval" : "Pending MD approval"} />
         <Stat label="Approved" value={String(counts.approved ?? 0)} detail="Upload the ticket for each" />
         <Stat label="Booked" value={String(counts.booked ?? 0)} />
         <Stat label="Rejected" value={String(counts.rejected ?? 0)} />
@@ -143,11 +143,11 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
                       <button type="button" className="button button-ghost" disabled={busy === r.id} onClick={() => decide(r, "rejected")}><XCircle size={15} /> Reject</button>
                     </div>
                   </div>
-                ) : <p className="text-xs opacity-70 border-t pt-3" style={{ borderColor: "var(--line)" }}>{r.employee_id === profileId ? "This is your own request." : "Only the Director can decide this request."}</p>
+                ) : <p className="text-xs opacity-70 border-t pt-3" style={{ borderColor: "var(--line)" }}>{r.employee_id === profileId ? "This is your own request." : "Waiting for the MD (Director) to approve or reject. Tickets can be added once the MD approves."}</p>
               ) : (
                 <div className="border-t pt-3 flex flex-wrap items-start gap-3" style={{ borderColor: "var(--line)" }}>
                   <div className="flex-1 min-w-0"><RequestDecision r={r} forEmployee={false} /></div>
-                  {r.status === "approved" && <button type="button" className="button button-ghost" onClick={() => setBooking(r)}><Plane size={15} /> Record booking</button>}
+                  {r.status === "approved" && ticketingAllowed(r) && <button type="button" className="button button-ghost" onClick={() => setBooking(r)}><Plane size={15} /> Record booking</button>}
                 </div>
               )}
               <RequestTickets request={r} docs={byRequest[r.id] ?? []} canUpload onUploaded={() => void reloadTickets()} />
@@ -161,7 +161,7 @@ export default function RequestsDesk({ profileId, isCeo }: { profileId: string; 
         <AssignTripDialog
           profileId={profileId}
           onClose={() => setAssigning(false)}
-          onSaved={() => { setAssigning(false); setTab("approved"); void load(); }}
+          onSaved={() => { setAssigning(false); setTab(isMd ? "approved" : "pending"); void load(); }}
         />
       )}
 

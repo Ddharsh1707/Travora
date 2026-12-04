@@ -11,7 +11,7 @@ const TONE: Record<string, string> = {
   completed: "completed",
 };
 const WORD: Record<string, string> = {
-  pending: "Waiting for approval",
+  pending: "Pending MD approval",
   approved: "Approved",
   rejected: "Rejected",
   cancelled: "Cancelled",
@@ -46,7 +46,7 @@ export function RequestDecision({ r, forEmployee = true }: { r: TravelRequest; f
     return (
       <div className="flex items-start gap-2 text-sm">
         <Clock3 size={16} className="mt-0.5 shrink-0 text-amber-600" />
-        <span>Sent to the Director and Travel Desk on {when(r.created_at)}. {forEmployee ? "You will see their decision here." : "Waiting for one of them to decide."}</span>
+        <span>Sent on {when(r.created_at)}. Waiting for the MD (Director) to approve. {forEmployee ? "You will see the decision here." : "Tickets can be added once the MD approves."}</span>
       </div>
     );
   }
@@ -72,6 +72,9 @@ export function RequestDecision({ r, forEmployee = true }: { r: TravelRequest; f
         <span><strong>{assigned ? "Trip assigned" : ok ? "Approved" : "Rejected"}</strong> by {who}{r.decided_at ? ` on ${when(r.decided_at)}` : ""}</span>
       </div>
       {r.decision_comment && <div className="text-sm pl-6 whitespace-pre-wrap break-words">“{r.decision_comment}”</div>}
+      {!forEmployee && r.md_approval_skipped && !r.md_approved_at && (
+        <div className="pl-6 text-xs opacity-70">Approved and ticketed before MD approval was required. Left as it was.</div>
+      )}
       {r.assignment_status === "awaiting" && (
         <div className="pl-6 text-xs opacity-70">{forEmployee ? "Please accept or decline it below." : "Waiting for the employee to accept or decline."}</div>
       )}
