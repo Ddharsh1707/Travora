@@ -1,6 +1,7 @@
 import { CheckCircle2, Clock3, Plane, Send, XCircle } from "lucide-react";
 import { TIME_LABEL, decidedByLabel, type TravelRequest } from "../../lib/data/travel";
 import { formatDate, formatMoney, labelFor } from "./common";
+import { UrgentApprovals } from "./UrgentParts";
 
 const TONE: Record<string, string> = {
   pending: "pending-approval",
@@ -42,6 +43,8 @@ function when(iso: string | null | undefined): string {
 
 /** What the Director or Travel Desk decided, in words the employee can read. */
 export function RequestDecision({ r, forEmployee = true }: { r: TravelRequest; forEmployee?: boolean }) {
+  // Urgent trips: show both approvals (20261204230000_urgent_trip_approvals.sql)
+  if (r.status === "pending" && r.is_urgent) return <UrgentApprovals r={r} forEmployee={forEmployee} />;
   if (r.status === "pending") {
     return (
       <div className="flex items-start gap-2 text-sm">
@@ -72,6 +75,7 @@ export function RequestDecision({ r, forEmployee = true }: { r: TravelRequest; f
         <span><strong>{assigned ? "Trip assigned" : ok ? "Approved" : "Rejected"}</strong> by {who}{r.decided_at ? ` on ${when(r.decided_at)}` : ""}</span>
       </div>
       {r.decision_comment && <div className="text-sm pl-6 whitespace-pre-wrap break-words">“{r.decision_comment}”</div>}
+      {r.is_urgent && <div className="pl-6 pt-1"><UrgentApprovals r={r} forEmployee={forEmployee} /></div>}
       {!forEmployee && r.md_approval_skipped && !r.md_approved_at && (
         <div className="pl-6 text-xs opacity-70">Approved and ticketed before MD approval was required. Left as it was.</div>
       )}

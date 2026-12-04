@@ -8,6 +8,9 @@ import { AssignmentBadge, RequestDecision, RequestDetails, RequestStatusBadge } 
 import { respondToTrip } from "../../lib/data/assignedTrips";
 import { RequestTickets, useRequestTickets } from "./RequestTickets";
 import ModalPortal from "../../components/ModalPortal";
+import { AlertTriangle } from "lucide-react";
+import { URGENT_DAYS, isUrgentDate } from "../../lib/data/urgentTrips";
+import { UrgentBadge } from "./UrgentParts";
 
 const BLANK = {
   origin: "", destination: "", departure_date: "", return_date: "", purpose: "", travel_type: "flight", estimated_cost: "",
@@ -91,7 +94,8 @@ export default function MyRequests({ profileId }: { profileId: string }) {
     setFormError("");
     try {
       await createMyRequest(profileId, { ...form, estimated_cost: form.estimated_cost === "" ? undefined : form.estimated_cost } as never);
-      toast.success("Request sent to the Director and Travel Desk");
+      if (isUrgentDate(form.departure_date)) toast.success("Urgent request sent straight to the MD and the Directors");
+      else toast.success("Request sent to the Director and Travel Desk");
       setForm(BLANK);
       setOpen(false);
       void load();
@@ -151,7 +155,7 @@ export default function MyRequests({ profileId }: { profileId: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="text-base">{r.origin} → {r.destination}</strong>
                 <span className="text-xs opacity-70">{labelFor(r.travel_type)}</span>
-                <span className="ml-auto flex flex-wrap items-center gap-2"><AssignmentBadge r={r} forEmployee /><RequestStatusBadge status={r.status} /></span>
+                <span className="ml-auto flex flex-wrap items-center gap-2"><UrgentBadge r={r} /><AssignmentBadge r={r} forEmployee /><RequestStatusBadge status={r.status} /></span>
               </div>
               <RequestDetails r={r} />
               <div className="border-t pt-3 flex flex-wrap items-start gap-3" style={{ borderColor: "var(--line)" }}>
@@ -204,6 +208,9 @@ export default function MyRequests({ profileId }: { profileId: string }) {
                   {TIMES_OF_DAY.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
                 </select>
               </label>
+              {isUrgentDate(form.departure_date) && (
+                <p className="sm:col-span-2 text-xs flex items-start gap-1.5 m-0"><AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" /> This trip starts within {URGENT_DAYS} days, so it is urgent: it goes straight to the MD and the Directors, and both the MD and a Director must approve it.</p>
+              )}
               <label className="field"><span>Return date (leave empty for one way)</span><input type="date" value={form.return_date} onChange={set("return_date")} min={form.departure_date || undefined} /></label>
               <label className="field"><span>Return time</span>
                 <select value={form.return_preferred_time} onChange={set("return_preferred_time")} disabled={!form.return_date}>

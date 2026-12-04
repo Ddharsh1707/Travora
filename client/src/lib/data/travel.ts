@@ -90,6 +90,19 @@ export type TravelRequest = {
   md_approved_by_name?: string | null;
   md_approved_at?: string | null;
   md_approval_skipped?: boolean;
+  // Urgent trips: the MD and a Director both approve (20261204230000_urgent_trip_approvals.sql)
+  is_urgent?: boolean;
+  urgent_since?: string | null;
+  urgent_md_decision?: "approved" | "rejected" | null;
+  urgent_md_by?: string | null;
+  urgent_md_name?: string | null;
+  urgent_md_at?: string | null;
+  urgent_md_comment?: string | null;
+  urgent_dir_decision?: "approved" | "rejected" | null;
+  urgent_dir_by?: string | null;
+  urgent_dir_name?: string | null;
+  urgent_dir_at?: string | null;
+  urgent_dir_comment?: string | null;
   employee?: { full_name: string; employee_id: string; department: string | null; role?: string | null } | null;
   approver?: { full_name: string } | null;
 };
