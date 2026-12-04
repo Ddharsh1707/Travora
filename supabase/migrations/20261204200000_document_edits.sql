@@ -99,6 +99,9 @@ begin
   if v_me is null or private.current_app_role() is null then
     raise exception 'Please sign in again' using errcode = '42501';
   end if;
+  if not private.is_manager() and not exists (select 1 from public.site_managers s where s.profile_id = v_me) then
+    raise exception 'Only the Travel Desk, the MD/Director or a site manager can change these documents' using errcode = '42501';
+  end if;
   select * into v_doc from public.documents d
    where d.id = p_document and d.company_id = private.current_company_id();
   if v_doc.id is null then
