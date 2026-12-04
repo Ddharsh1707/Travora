@@ -13,6 +13,7 @@ import { Empty, ErrorNotice, Loading, PageHeader, formatMoney } from "./common";
 import { listProjectMembers, membersOf, type ProjectMember } from "../../lib/data/personProjects";
 import { useLiveRefresh } from "../../lib/data/reports";
 import { projectDetailFromTrips, projectKey } from "../../lib/projectTeamReport";
+import { ExpenseSavingCell, ExpenseSavingHistory, useExpenseSavings } from "./ExpenseSavingParts";
 
 const STATUS_TONE: Record<ProjectStatus, string> = { active: "approved", completed: "completed", on_hold: "pending-approval", unknown: "booked" };
 export function ProjectStatusPill({ status }: { status: ProjectStatus }) {
@@ -39,6 +40,9 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
   const loadMembers = useCallback(() => { listProjectMembers().then(setMembers).catch(() => setMembers([])); }, []);
   useEffect(() => { loadMembers(); }, [loadMembers]);
   useLiveRefresh(["profiles", "projects"], loadMembers);
+  // Expense saved: typed next to each project (Travel Desk and Director only).
+  const savings = useExpenseSavings();
+  const [savingsOf, setSavingsOf] = useState<SheetProject | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -117,10 +121,11 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
 
       {trips && (
         <div className={`page-stack ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
-          <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
+          <div className={`grid gap-3 grid-cols-1 ${savings.ready ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
             <Kpi label="Projects" value={count(projects.length)} detail="Project names found in the sheets" />
             <Kpi label="Employees on projects" value={count(people)} />
             <Kpi label="Bookings" value={count(projects.reduce((s, p) => s + p.bookings, 0))} />
+            {savings.ready && <Kpi label="Expense saved" value={formatMoney(Array.from(savings.sums.byProject.values()).reduce((s, t) => s + t.saved, 0), cur)} detail="Typed next to each project" />}
           </div>
 
           <div className="panel table-panel">
@@ -144,7 +149,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                 <table>
                   <thead><tr>
                     <th>Project</th><th className="text-right">Employees</th><th className="text-right">Bookings</th>
-                    <th className="text-right">Spend</th><th>Travel</th><th>Report</th>
+                    <th className="text-right">Spend</th><th>Travel</th>{savings.ready && <th>Expense saved</th>}<th>Report</th>
                   </tr></thead>
                   <tbody>
                     {rows.map((p) => {
@@ -166,6 +171,12 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                             <td className="text-right">{count(p.bookings)}{p.detail.kpis.missing_cost > 0 && <div className="table-subline">{p.detail.kpis.missing_cost} without cost</div>}</td>
                             <td className="text-right font-semibold">{formatMoney(p.spend, cur)}</td>
                             <td className="whitespace-nowrap text-xs">{dateRange(p.first_date, p.last_date)}</td>
+                            {savings.ready && (
+                              <td>
+                                <ExpenseSavingCell name={p.name} target={{ project: p.name }} total={savings.sums.byProject.get(p.key)}
+                                  onSaved={savings.reload} onHistory={() => setSavingsOf(p)} />
+                              </td>
+                            )}
                             <td className="whitespace-nowrap">
                               <button type="button" className="button button-ghost" onClick={() => void report(p, "xlsx")} disabled={!!busy}
                                 aria-label={`Download the Excel report for ${p.name}`}><FileSpreadsheet size={14} /> {busy === `${p.key}|xlsx` ? "Creating…" : "Excel"}</button>
@@ -175,7 +186,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                           </tr>
                           {isOpen && (
                             <tr>
-                              <td colSpan={6} style={{ background: "var(--surface-soft, transparent)" }}>
+                              <td colSpan={savings.ready ? 7 : 6} style={{ background: "var(--surface-soft, transparent)" }}>
                                 {membersOf(members, { key: p.key }).length > 0 && (
                                   <p className="text-sm mb-3"><span className="card-kicker">People on this project:</span>{" "}
                                     {membersOf(members, { key: p.key }).map((m, i) => (
@@ -211,6 +222,10 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
             )}
           </div>
         </div>
+      )}
+      {savingsOf && (
+        <ExpenseSavingHistory name={savingsOf.name} entries={savings.rows.filter((r) => r.project_key === savingsOf.key)}
+          onClose={() => setSavingsOf(null)} onChanged={savings.reload} />
       )}
     </div>
   );
