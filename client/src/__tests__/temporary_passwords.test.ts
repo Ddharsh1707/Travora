@@ -46,3 +46,19 @@ describe("temporary passwords", () => {
     assert.match(sql, /grant execute on function public\.my_password_is_temporary\(\) to authenticated/);
   });
 });
+
+describe("forgot password on the sign-in page", () => {
+  test("the link opens a form that emails a reset link (live site), not a 'contact IT' message", () => {
+    const page = read("client/src/pages/LoginPage.tsx");
+    assert.match(page, /isSupabaseEnabled \? switchMode\("forgot"\)/);
+    assert.match(page, /await supabaseSendPasswordReset\(email, captchaToken\)/);
+    assert.match(page, /action="reset"/);
+    assert.match(page, /mode === "reset-sent"/);
+  });
+  test("the reset email brings people back to the new-password screen", () => {
+    const auth = read("client/src/lib/supabaseAuth.ts");
+    assert.match(auth, /\/login\?reset=1/);
+    // Unknown emails are not revealed: only a failed check or too many requests are reported.
+    assert.match(auth, /if \(isCaptchaError\(error\)\) throw new Error\(CAPTCHA_FAILED\)/);
+  });
+});

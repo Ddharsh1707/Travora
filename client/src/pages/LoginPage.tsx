@@ -34,6 +34,7 @@ import {
   supabaseFinishSecondStep,
   supabaseFinishSso,
   supabaseResendConfirmation,
+  supabaseSendPasswordReset,
   supabaseSignIn,
   supabaseSignInWithGoogle,
   supabaseSignOut,
@@ -53,7 +54,7 @@ import {
   type SecondStepState,
 } from "../lib/data/secondStep";
 
-type Mode = "signin" | "signup" | "check-email" | "second-step";
+type Mode = "signin" | "signup" | "check-email" | "second-step" | "forgot" | "reset-sent";
 type PendingStep = Exclude<SecondStepState, { kind: "none" }>;
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -483,6 +484,25 @@ export function LoginPage({
     }
   }
 
+  async function handleForgot(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (captchaMissing) {
+      toast(CAPTCHA_WAIT);
+      return;
+    }
+    setLoading(true);
+    try {
+      await supabaseSendPasswordReset(email, captchaToken);
+      switchMode("reset-sent");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send the reset email. Please try again.");
+    } finally {
+      newCaptcha();
+      setLoading(false);
+    }
+  }
+
   async function resend() {
     if (captchaMissing) {
       toast(CAPTCHA_WAIT);
@@ -511,12 +531,16 @@ export function LoginPage({
     signin: "Welcome back",
     signup: "Create your account",
     "check-email": "Check your inbox",
+    forgot: "Reset your password",
+    "reset-sent": "Check your inbox",
     "second-step": step?.kind === "enroll" ? "Set up your authenticator app" : "Enter your sign-in code",
   };
   const subtitle: Record<Mode, string> = {
     signin: isSupabaseEnabled ? "Sign in with your work email to open your travel workspace." : "Sign in with your employee login to open your travel workspace.",
     signup: "It takes a minute. You'll start with employee access; an admin can add more.",
     "check-email": `We sent a confirmation link to ${email || "your email"}. Click it, then sign in here.`,
+    forgot: "Enter your work email. We'll send you a link to choose a new password.",
+    "reset-sent": `If ${email || "that email"} has a Trapple login, a reset link is on its way.`,
     "second-step":
       step?.kind === "enroll"
         ? "Director and Travel Desk sign-ins need a second step: a 6-digit code from an app on your phone. It takes a minute to set up, once."
@@ -666,7 +690,7 @@ export function LoginPage({
                       <button
                         type="button"
                         className="auth-link"
-                        onClick={() => toast("Contact your administrator or IT helpdesk to reset your password.")}
+                        onClick={() => (isSupabaseEnabled ? switchMode("forgot") : toast("Contact your administrator or IT helpdesk to reset your password."))}
                       >
                         Forgot password?
                       </button>
@@ -723,6 +747,56 @@ export function LoginPage({
                       </button>
                     </p>
                   </form>
+                )}
+
+                {mode === "forgot" && (
+                  <form onSubmit={handleForgot} className="auth-form">
+                    <Field label="Work email" icon={<Mail size={16} />}>
+                      {(id) => (
+                        <input
+                          id={id}
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          autoComplete="email"
+                          placeholder="name@company.com"
+                          required
+                        />
+                      )}
+                    </Field>
+                    <CaptchaBox key={`reset-${captchaRound}`} action="reset" dark={theme === "dark"} onToken={setCaptchaToken} />
+                    <AnimatePresence>{error && <ErrorBox message={error} />}</AnimatePresence>
+                    <SubmitButton loading={loading} label="Send reset link" loadingLabel="Sending…" />
+                    <p className="auth-switch">
+                      Remembered it?{" "}
+                      <button type="button" className="auth-link" onClick={() => switchMode("signin")}>
+                        Back to sign in
+                      </button>
+                    </p>
+                  </form>
+                )}
+
+                {mode === "reset-sent" && (
+                  <div className="auth-check">
+                    <motion.div
+                      className="auth-check-icon"
+                      initial={reduce ? false : { scale: 0.4, rotate: -12, opacity: 0 }}
+                      animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                      transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}
+                    >
+                      <MailCheck size={30} />
+                    </motion.div>
+                    <ol className="auth-steps">
+                      <li>Open the email from Trapple (check spam too).</li>
+                      <li>Click <strong>Reset password</strong>, on this device and in this browser.</li>
+                      <li>Choose your new password, then sign in with it.</li>
+                    </ol>
+                    <button type="button" className="auth-submit" onClick={() => switchMode("signin")}>
+                      <span className="auth-submit-inner">
+                        Back to sign in <ArrowRight size={16} />
+                      </span>
+                    </button>
+                  </div>
                 )}
 
                 {mode === "check-email" && (
