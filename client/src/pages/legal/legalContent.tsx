@@ -499,7 +499,6 @@ const cookies: LegalSection[] = [
             <tbody>
               <tr><td><code>trapple_theme</code></td><td>Local storage</td><td>Whether you chose the light or dark theme.</td><td>Until you clear it.</td></tr>
               <tr><td><code>trapple_sidebar_collapsed</code></td><td>Local storage</td><td>Whether the side menu is collapsed (older menu layout only).</td><td>Until you clear it.</td></tr>
-              <tr><td><code>trapple-ai-launcher-hidden</code></td><td>Local storage</td><td>Whether you hid the assistant button.</td><td>Until you clear it.</td></tr>
               <tr><td><code>trapple-bi-filters</code></td><td>Session storage</td><td>The filters you picked on the reports pages.</td><td>Until you close the tab.</td></tr>
             </tbody>
           </table>
