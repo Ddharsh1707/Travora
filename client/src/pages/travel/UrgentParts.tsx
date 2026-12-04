@@ -103,6 +103,7 @@ export function MdPicker({ info, canChange, onSaved }: { info: CompanyMd | null;
       <span className="flex-1 min-w-[220px]">
         Urgent trips (within {URGENT_DAYS} days) need the MD and a Director.{" "}
         {info.md_name ? <>The MD is <strong>{info.md_name}</strong>.</> : "No MD is set yet, so any two different Directors can approve them."}
+        {!canChange && " They reach the Travel Desk only once both have approved."}
       </span>
       {canChange && (
         <span className="flex flex-wrap items-center gap-2">

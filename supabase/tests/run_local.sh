@@ -119,4 +119,7 @@ done
 # Re-running 20261204220000 above puts back the one-approval decide_travel_request
 "${PSQL[@]}" -f "$HERE/../migrations/20261204230000_urgent_trip_approvals.sql"
 "${PSQL[@]}" -f "$HERE/urgent_trips_test.sql"
+# Re-running 20261203220000 above puts back the older request notifications
+"${PSQL[@]}" -f "$HERE/../migrations/20261205090000_urgent_trips_director_only.sql"
+"${PSQL[@]}" -f "$HERE/urgent_director_only_test.sql"
 echo "re-ran 000500, 000510, 000520 and 000600"
