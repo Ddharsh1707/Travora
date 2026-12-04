@@ -164,10 +164,18 @@ export function onSupabaseSignedOut(callback: () => void): () => void {
 export async function supabaseSendPasswordReset(email: string, captchaToken?: string | null): Promise<void> {
   // ?reset=1 tells the app to ask for a new password when the link is opened.
   const redirectTo = typeof window !== "undefined" ? `${window.location.origin}/login?reset=1` : undefined;
-  // Always resolve, so the UI cannot be used to discover which emails exist.
-  await getSupabase()
+  // Resolves whether or not the email exists, so the form cannot be used to
+  // discover which emails have accounts. Only a failed security check or too
+  // many requests are reported, so the person knows to try again.
+  const result = await getSupabase()
     .auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo, ...(captchaToken ? { captchaToken } : {}) })
-    .catch(() => undefined);
+    .catch(() => ({ error: null }));
+  const error = result.error as { message?: string; code?: string; status?: number } | null;
+  if (!error) return;
+  if (isCaptchaError(error)) throw new Error(CAPTCHA_FAILED);
+  if (error.status === 429 || /rate limit|too many/i.test(error.message ?? "")) {
+    throw new Error("Too many reset emails were asked for. Please wait a few minutes and try again.");
+  }
 }
 
 /**
