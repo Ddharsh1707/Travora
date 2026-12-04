@@ -58,6 +58,9 @@ insert into auth.mfa_factors (user_id, friendly_name) values
 insert into auth.sessions (user_id) values
   ('95000000-0000-0000-0000-0000000000c1'), ('95000000-0000-0000-0000-0000000000c1');
 
+-- The rule is tested switched on (20261204120000 switched it off for now).
+update private.sign_in_settings set second_step_for_leaders = true;
+
 set local role authenticated;
 
 -- ---------------------------------------------------------------------------
