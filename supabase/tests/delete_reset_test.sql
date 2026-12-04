@@ -26,7 +26,7 @@ begin
   end;
 end $$;
 create function dr.login(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 grant execute on all functions in schema dr to authenticated, anon;
 

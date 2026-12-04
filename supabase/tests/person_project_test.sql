@@ -18,7 +18,7 @@ begin
   raise exception 'FAIL: % (statement succeeded)', label;
 end $$;
 create function pp.login(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 create function pp.project_of(p uuid) returns text language sql security definer set search_path = '' as $$
   select pj.name from public.profiles pr join public.projects pj on pj.id = pr.primary_project_id where pr.id = p

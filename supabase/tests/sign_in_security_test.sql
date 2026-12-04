@@ -23,7 +23,7 @@ begin
   raise exception 'FAIL: % (statement succeeded)', label;
 end $$;
 create function si.login(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 create function si.sessions(uid uuid) returns bigint language sql security definer set search_path = '' as $$
   select count(*) from auth.sessions where user_id = uid
