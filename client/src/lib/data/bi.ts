@@ -52,6 +52,9 @@ export type Kpis = {
   projects_with_travel?: number;
   unassigned_bookings?: number;
   places?: number;
+  /** Savings typed by the Travel Desk (project pages built from the trips). */
+  savings?: number;
+  saved_bookings?: number;
   first_date: string | null;
   last_date: string | null;
 };
@@ -109,6 +112,7 @@ export type LedgerRow = {
   origin: string | null; destination: string | null; route: string | null; category: string; provider: string | null;
   booking_reference: string | null; status: string; project_raw: string | null; purpose: string | null;
   amount: number | null; currency: string; cost_state: CostState; source_sheet: string | null; cost_lines: number;
+  savings_amount?: number | null; savings_reason?: string | null;
 };
 
 export type ProjectDetail = {
@@ -117,7 +121,7 @@ export type ProjectDetail = {
   aliases: string[];
   kpis: Kpis;
   other_currencies: OtherCurrency[];
-  employees: { employee_id: string; full_name: string; employee_code: string; department: string; bookings: number; spend: number; without_cost: number; first_date: string; last_date: string }[];
+  employees: { employee_id: string; full_name: string; employee_code: string; department: string; bookings: number; spend: number; without_cost: number; first_date: string; last_date: string; savings?: number }[];
   monthly: MonthPoint[];
   routes: { origin: string; destination: string; bookings: number; spend: number }[];
   destinations: { destination: string; bookings: number; spend: number }[];

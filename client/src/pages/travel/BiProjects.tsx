@@ -19,7 +19,7 @@ export function ProjectStatusPill({ status }: { status: ProjectStatus }) {
   return <span className={`status-badge status-${STATUS_TONE[status]}`}><span className="status-dot" />{STATUS_LABEL[status]}</span>;
 }
 
-type Sort = "spend" | "bookings" | "travellers" | "name" | "latest";
+type Sort = "spend" | "savings" | "bookings" | "travellers" | "name" | "latest";
 
 /**
  * Project Intelligence: every project name from the uploaded Excel sheets,
@@ -49,6 +49,8 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
       .finally(() => setLoading(false));
   }, [filters]);
   useEffect(() => load(), [load]);
+  // A trip or saving changed on the Travel Desk: the figures follow straight away.
+  useLiveRefresh(["travel_records"], load);
 
   const cur = "INR";
   const projects = useMemo(() => {
@@ -59,7 +61,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
     for (const m of members) {
       const key = projectKey(m.project_name);
       if (!key || seen.has(key) || extra.has(key)) continue;
-      extra.set(key, { key, name: m.project_name, spellings: [m.project_name], bookings: 0, travellers: 0, spend: 0, first_date: null, last_date: null,
+      extra.set(key, { key, name: m.project_name, spellings: [m.project_name], bookings: 0, travellers: 0, spend: 0, first_date: null, last_date: null, savings: 0,
         detail: projectDetailFromTrips([], cur) });
     }
     return [...fromTrips, ...Array.from(extra.values())];
@@ -71,6 +73,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
       || membersOf(members, { key: p.key }).some((m) => `${m.full_name} ${m.employee_id}`.toLowerCase().includes(q)));
     const by: Record<Sort, (a: SheetProject, b: SheetProject) => number> = {
       spend: (a, b) => b.spend - a.spend || b.bookings - a.bookings,
+      savings: (a, b) => b.savings - a.savings || b.spend - a.spend,
       bookings: (a, b) => b.bookings - a.bookings,
       travellers: (a, b) => b.travellers - a.travellers,
       name: (a, b) => a.name.localeCompare(b.name),
@@ -82,6 +85,8 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
   useEffect(() => { if (query.trim() && rows.length === 1) setOpen(rows[0].key); }, [query, rows]);
 
   const people = useMemo(() => new Set(projects.flatMap((p) => p.detail.employees.map((e) => e.employee_id))).size, [projects]);
+  const savings = useMemo(() => Math.round(projects.reduce((s, p) => s + p.savings, 0) * 100) / 100, [projects]);
+  const savedTrips = useMemo(() => projects.reduce((s, p) => s + (p.detail.kpis.saved_bookings ?? 0), 0), [projects]);
 
   async function report(p: SheetProject, format: "xlsx" | "pdf") {
     setBusy(`${p.key}|${format}`);
@@ -97,9 +102,9 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
 
   function downloadList() {
     exportToCsv("project_intelligence",
-      ["Project", "Employees", "Bookings", `Spend (${cur})`, "Bookings without a cost", "First travel", "Last travel", "Employee names"],
+      ["Project", "Employees", "Bookings", `Spend (${cur})`, "Bookings without a cost", "First travel", "Last travel", "Employee names", `Savings (${cur})`],
       rows.map((p) => [p.name, p.travellers, p.bookings, p.spend, p.detail.kpis.missing_cost, p.first_date ?? "", p.last_date ?? "",
-        p.detail.employees.map((e) => e.full_name).join("; ")]));
+        p.detail.employees.map((e) => e.full_name).join("; "), p.savings]));
     void recordReportGenerated("project_intelligence").catch(() => undefined);
   }
 
@@ -117,10 +122,11 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
 
       {trips && (
         <div className={`page-stack ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
-          <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
+          <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             <Kpi label="Projects" value={count(projects.length)} detail="Project names found in the sheets" />
             <Kpi label="Employees on projects" value={count(people)} />
             <Kpi label="Bookings" value={count(projects.reduce((s, p) => s + p.bookings, 0))} />
+            <Kpi label="Savings" value={formatMoney(savings, cur)} detail={savedTrips ? `On ${count(savedTrips)} ${savedTrips === 1 ? "trip" : "trips"}, typed by the Travel Desk` : "None typed on the Travel Desk yet"} />
           </div>
 
           <div className="panel table-panel">
@@ -131,7 +137,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
               </label>
               <label className="toolbar-filters" style={{ flex: "0 0 auto" }}>
                 <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by">
-                  <option value="spend">Highest spend</option><option value="bookings">Most bookings</option>
+                  <option value="spend">Highest spend</option><option value="savings">Highest savings</option><option value="bookings">Most bookings</option>
                   <option value="travellers">Most employees</option><option value="latest">Latest travel</option><option value="name">Name</option>
                 </select>
               </label>
@@ -144,7 +150,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                 <table>
                   <thead><tr>
                     <th>Project</th><th className="text-right">Employees</th><th className="text-right">Bookings</th>
-                    <th className="text-right">Spend</th><th>Travel</th><th>Report</th>
+                    <th className="text-right">Spend</th><th className="text-right">Savings</th><th>Travel</th><th>Report</th>
                   </tr></thead>
                   <tbody>
                     {rows.map((p) => {
@@ -165,6 +171,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                             <td className="text-right">{count(p.travellers)}</td>
                             <td className="text-right">{count(p.bookings)}{p.detail.kpis.missing_cost > 0 && <div className="table-subline">{p.detail.kpis.missing_cost} without cost</div>}</td>
                             <td className="text-right font-semibold">{formatMoney(p.spend, cur)}</td>
+                            <td className="text-right">{p.savings > 0 ? <>{formatMoney(p.savings, cur)}<div className="table-subline">{p.detail.kpis.saved_bookings} {p.detail.kpis.saved_bookings === 1 ? "trip" : "trips"}</div></> : <span className="opacity-60">—</span>}</td>
                             <td className="whitespace-nowrap text-xs">{dateRange(p.first_date, p.last_date)}</td>
                             <td className="whitespace-nowrap">
                               <button type="button" className="button button-ghost" onClick={() => void report(p, "xlsx")} disabled={!!busy}
@@ -175,7 +182,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                           </tr>
                           {isOpen && (
                             <tr>
-                              <td colSpan={6} style={{ background: "var(--surface-soft, transparent)" }}>
+                              <td colSpan={7} style={{ background: "var(--surface-soft, transparent)" }}>
                                 {membersOf(members, { key: p.key }).length > 0 && (
                                   <p className="text-sm mb-3"><span className="card-kicker">People on this project:</span>{" "}
                                     {membersOf(members, { key: p.key }).map((m, i) => (
@@ -185,7 +192,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                                 )}
                                 <h3 className="card-kicker mb-2">Employees who worked under {p.name}</h3>
                                 <table className="bi-table">
-                                  <thead><tr><th>Employee</th><th>Employee ID</th><th>Department</th><th className="text-right">Bookings</th><th className="text-right">Spend</th><th>Travel</th></tr></thead>
+                                  <thead><tr><th>Employee</th><th>Employee ID</th><th>Department</th><th className="text-right">Bookings</th><th className="text-right">Spend</th><th className="text-right">Savings</th><th>Travel</th></tr></thead>
                                   <tbody>
                                     {p.detail.employees.map((e) => (
                                       <tr key={e.employee_id}>
@@ -194,6 +201,7 @@ export default function BiProjects({ isCeo: _isCeo }: { isCeo: boolean }) {
                                         <td>{e.department}</td>
                                         <td className="text-right">{e.bookings}{e.without_cost > 0 && <div className="table-subline">{e.without_cost} without cost</div>}</td>
                                         <td className="text-right">{formatMoney(e.spend, cur)}</td>
+                                        <td className="text-right">{e.savings ? formatMoney(e.savings, cur) : <span className="opacity-60">—</span>}</td>
                                         <td className="text-xs whitespace-nowrap">{dateRange(e.first_date, e.last_date)}</td>
                                       </tr>
                                     ))}
