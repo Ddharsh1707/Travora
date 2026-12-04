@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronRight, LogOut, X } from "lucide-react";
+import { ChevronDown, ChevronRight, KeyRound, LogOut, X } from "lucide-react";
 import { Link } from "wouter";
+import { openChangePassword } from "../lib/data/password";
 import { isRailLinkActive, railLinks, type RailEntry, type RailLink, type RailSection } from "../pages/travel/routes";
 
 type Props = {
@@ -118,6 +119,7 @@ function Rail({ sections, path, userName, userCode, roleLabel, onLogout, logo }:
       <div className="nav-rail-foot">
         <span className="nav-rail-avatar" title={`${userName} · ${roleLabel}${userCode ? ` · ${userCode}` : ""}`}>{initials}</span>
         <span className="nav-rail-role">{roleLabel}</span>
+        <button type="button" className="nav-rail-logout" onClick={openChangePassword} aria-label="Change password" title="Change password"><KeyRound size={15} /></button>
         <button type="button" className="nav-rail-logout" onClick={onLogout} aria-label="Sign out" title="Sign out"><LogOut size={15} /></button>
       </div>
 
@@ -233,6 +235,7 @@ function DrawerMenu({ sections, path, userName, userCode, roleLabel, onLogout, l
           <strong className="block truncate">{userName}</strong>
           <span className="block truncate text-[11px] opacity-60">{roleLabel}{userCode ? ` · ${userCode}` : ""}</span>
         </span>
+        <button type="button" className="nav-rail-logout" onClick={openChangePassword} aria-label="Change password" title="Change password"><KeyRound size={15} /></button>
         <button type="button" className="nav-rail-logout" onClick={onLogout} aria-label="Sign out" title="Sign out"><LogOut size={15} /></button>
       </div>
     </aside>

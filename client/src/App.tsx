@@ -39,6 +39,7 @@ const Expenses = lazyNamed(() => import("./pages/Expenses"), "Expenses");
 const Profile = lazyNamed(() => import("./pages/Profile"), "Profile");
 const UserManagement = lazyNamed(() => import("./pages/UserManagement"), "UserManagement");
 const SetNewPassword = lazyNamed(() => import("./components/SetNewPassword"), "SetNewPassword");
+const ChangeOwnPassword = lazyNamed(() => import("./components/ChangeOwnPassword"), "ChangeOwnPassword");
 const ActivateAccount = lazyNamed(() => import("./pages/ActivateAccount"), "ActivateAccount");
 const ExcelImport = lazyNamed(() => import("./pages/ExcelImport"), "ExcelImport");
 const TravelSpendReports = lazyNamed(() => import("./pages/TravelSpendReports"), "TravelSpendReports");
@@ -7444,6 +7445,7 @@ function App() {
           <Suspense fallback={<PageFallback />}>
             <AppRouter />
             {isSupabaseEnabled && <SetNewPassword />}
+            {isSupabaseEnabled && <ChangeOwnPassword />}
           </Suspense>
         </MotionConfig>
       </ThemeProvider>
