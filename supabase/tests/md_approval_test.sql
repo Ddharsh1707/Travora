@@ -54,9 +54,9 @@ set local role authenticated;
 select md.login('97000000-0000-0000-0000-0000000000e1');
 insert into public.travel_requests (id, employee_id, origin, destination, departure_date, purpose, travel_type,
                                     status, md_approved_at, md_approved_by_name, md_approval_skipped) values
-  ('a7000000-0000-0000-0000-000000000001', '87000000-0000-0000-0000-0000000000e1', 'Kakinada', 'Chennai', current_date + 4, 'Going home', 'flight',
+  ('a7000000-0000-0000-0000-000000000001', '87000000-0000-0000-0000-0000000000e1', 'Kakinada', 'Chennai', current_date + 14, 'Going home', 'flight',
    'approved', now(), 'Me', true),
-  ('a7000000-0000-0000-0000-000000000002', '87000000-0000-0000-0000-0000000000e1', 'Kakinada', 'Vizag',   current_date + 6, 'Audit', 'train',
+  ('a7000000-0000-0000-0000-000000000002', '87000000-0000-0000-0000-0000000000e1', 'Kakinada', 'Vizag',   current_date + 16, 'Audit', 'train',
    'pending', null, null, false);
 select md.ok((select status = 'pending' and md_approved_at is null and md_approved_by_name is null and not md_approval_skipped
                 from md.req('a7000000-0000-0000-0000-000000000001')),

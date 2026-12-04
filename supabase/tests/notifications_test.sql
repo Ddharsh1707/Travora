@@ -52,7 +52,7 @@ set local role authenticated;
 -- ---------------------------------------------------------------------------
 select nt.login('93000000-0000-0000-0000-0000000000e1');
 insert into public.travel_requests (id, employee_id, origin, destination, departure_date, purpose, travel_type) values
-  ('a3000000-0000-0000-0000-000000000001', '83000000-0000-0000-0000-0000000000e1', 'Hyderabad', 'Paradip', current_date + 5, 'Site visit', 'flight'),
+  ('a3000000-0000-0000-0000-000000000001', '83000000-0000-0000-0000-0000000000e1', 'Hyderabad', 'Paradip', current_date + 15, 'Site visit', 'flight'),
   ('a3000000-0000-0000-0000-000000000002', '83000000-0000-0000-0000-0000000000e1', 'Hyderabad', 'Vizag',   current_date + 9, 'Audit', 'train');
 
 select nt.ok(nt.count('83000000-0000-0000-0000-0000000000c1', 'request_submitted') = 2, 'new request: Travel Desk told');
