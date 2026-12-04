@@ -5,6 +5,8 @@ import { exportToXlsx } from "../../utils/exportXlsx";
 import { listEmployees, type EmployeeSummary } from "../../lib/data/travel";
 import { getPeopleOverview, type PersonSpend } from "../../lib/data/people";
 import { WORKFORCE_TYPE_LABELS, listWorkers, type WorkforceType } from "../../lib/data/workforce";
+import { getSavingsByPerson, type PersonSavings } from "../../lib/data/tripSavings";
+import { useLiveRefresh } from "../../lib/data/reports";
 import { Empty, ErrorNotice, Loading, PageHeader, PeopleTabs, formatDate, formatMoney } from "./common";
 
 const PAGE = 50;
@@ -52,6 +54,14 @@ export default function EmployeeDirectory({ withExpenses = false }: { withExpens
 
   useEffect(() => { void load(); }, [load]);
 
+  // Money saved on each person's trips, typed by the Travel Desk on the person's page.
+  const [saved, setSaved] = useState<Map<string, PersonSavings> | null>(null);
+  const loadSaved = useCallback(() => {
+    getSavingsByPerson(rows.map((r) => r.employee_id)).then(setSaved).catch(() => setSaved(null));
+  }, [rows]);
+  useEffect(() => { loadSaved(); }, [loadSaved]);
+  useLiveRefresh(["travel_records"], loadSaved);
+
   const pages = Math.max(1, Math.ceil(count / PAGE));
 
   /** Every employee matching the current search (all pages), as an Excel sheet. */
@@ -64,13 +74,15 @@ export default function EmployeeDirectory({ withExpenses = false }: { withExpens
         all.push(...r.rows);
         if (r.rows.length < 200) break;
       }
+      const allSaved = await getSavingsByPerson(all.map((e) => e.employee_id)).catch(() => null);
       await exportToXlsx("employees", "Employees",
-        ["Employee ID", "Name", "Department", "Designation", "Status", "Trips", "Travel spend", "Cancelled bookings", "Expense claims", "Total spent", "Last trip", "Next trip"],
+        ["Employee ID", "Name", "Department", "Designation", "Status", "Trips", "Travel spend", "Cancelled bookings", "Expense claims", "Total spent", "Last trip", "Next trip", "Saved", "Trips with a saving"],
         all.map((e) => {
           const m = spend.get(e.employee_id);
           return [e.employee_code, e.employee_name, e.department, e.designation, e.active ? "Current" : "Past employee",
             Number(e.total_trips), Number(e.total_spend), m ? Number(m.cancelled_value) : null, m ? Number(m.claimed) : null,
-            m ? Number(m.total) : Number(e.total_spend), e.last_trip_date, e.next_trip_date];
+            m ? Number(m.total) : Number(e.total_spend), e.last_trip_date, e.next_trip_date,
+            allSaved ? allSaved.get(e.employee_id)?.saved ?? 0 : null, allSaved ? allSaved.get(e.employee_id)?.trips ?? 0 : null];
         }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not export the list.");
@@ -101,7 +113,7 @@ export default function EmployeeDirectory({ withExpenses = false }: { withExpens
         {loading ? <Loading /> : rows.length === 0 ? <Empty title="No employees found" description="Try another name, ID or department." /> : (
           <div className="responsive-table">
             <table>
-              <thead><tr><th>Employee</th><th>Department</th><th className="text-right">Trips</th><th className="text-right">Travel spend</th>{showMoney && <><th className="text-right">Cancelled</th><th className="text-right">Expense claims</th><th className="text-right">Total spent</th></>}<th>Last trip</th><th>Next trip</th><th><span className="sr-only">Open</span></th></tr></thead>
+              <thead><tr><th>Employee</th><th>Department</th><th className="text-right">Trips</th><th className="text-right">Travel spend</th>{showMoney && <><th className="text-right">Cancelled</th><th className="text-right">Expense claims</th><th className="text-right">Total spent</th></>}{saved && <th className="text-right">Saved</th>}<th>Last trip</th><th>Next trip</th><th><span className="sr-only">Open</span></th></tr></thead>
               <tbody>
                 {rows.map((e) => (
                   <tr key={e.employee_id}>
@@ -119,6 +131,10 @@ export default function EmployeeDirectory({ withExpenses = false }: { withExpens
                         <td className="text-right">{m && Number(m.claimed) ? formatMoney(m.claimed) : "—"}</td>
                         <td className="text-right font-semibold">{formatMoney(m ? m.total : e.total_spend)}</td>
                       </>;
+                    })()}
+                    {saved && (() => {
+                      const s = saved.get(e.employee_id);
+                      return <td className="text-right">{s ? <>{formatMoney(s.saved)}<div className="table-subline">{s.trips} trip{s.trips === 1 ? "" : "s"}</div></> : "—"}</td>;
                     })()}
                     <td>{formatDate(e.last_trip_date)}</td>
                     <td>{formatDate(e.next_trip_date)}</td>

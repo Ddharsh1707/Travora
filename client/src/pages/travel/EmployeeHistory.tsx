@@ -14,6 +14,8 @@ import { Empty, ErrorNotice, Loading, PageHeader, Stat, StatusPill, formatDate, 
 import { EmployeeSiteManagerCard } from "./SiteParts";
 import { RequestDecision, RequestStatusBadge } from "./RequestParts";
 import { TravelRecordDialog } from "./TravelRecordDialog";
+import { TripSavingDialog } from "./TripSavingDialog";
+import { getTripSavings, sumSavingsByPerson, type TripSaving } from "../../lib/data/tripSavings";
 import { EmployeeLoginCard } from "./EmployeeLoginCard";
 import { WorkbookViewer } from "./WorkbookViewer";
 
@@ -40,6 +42,9 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
   const [editing, setEditing] = useState<TravelRecord | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<"trips" | "file">("trips");
+  // Savings the Travel Desk typed on each trip (null until the database has them).
+  const [savings, setSavings] = useState<Map<string, TripSaving> | null>(null);
+  const [savingFor, setSavingFor] = useState<DetailedTrip | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -54,6 +59,7 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
       setTrips(t);
       setClaims(c);
       setRequests(r);
+      setSavings(await getTripSavings(t.map((x) => x.id)).catch(() => null));
       setColumns(canManage ? await getUploadColumns(t.map((x) => x.import_batch_id ?? "")) : {});
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load travel history.");
@@ -72,6 +78,9 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
   const claimTotals = useMemo(() => summarizeSpend(claims), [claims]);
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = trips.filter((t) => t.status !== "cancelled" && t.departure_date > today);
+  const savedOf = (id: string) => savings?.get(id) ?? null;
+  const saved = useMemo(() => sumSavingsByPerson(trips.map((t) => ({ employee_id: t.employee_id, savings_amount: savings?.get(t.id)?.savings_amount ?? null, status: t.status, currency: t.currency })))
+    .get(trips[0]?.employee_id ?? "") ?? { saved: 0, trips: 0 }, [trips, savings]);
   const latestFirst = useMemo(() => [...trips].sort((a, b) => b.departure_date.localeCompare(a.departure_date)), [trips]);
 
   const asRecord = (t: DetailedTrip): TravelRecord => ({
@@ -83,8 +92,9 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
     if (!summary) return;
     exportToCsv(
       `travel_report_${summary.employee_code}`,
-      ["Employee", "Employee ID", "Department", "Date", "Return", "From", "To", "Mode", "Provider", "PNR", "Ticket", "Project", "Purpose", "Amount", "Currency", "Status"],
-      trips.map((r) => [summary.employee_name, summary.employee_code, summary.department, r.departure_date, r.return_date, r.origin, r.destination, r.booking_type, r.airline_or_provider, r.booking_reference, r.ticket_number, r.project?.name ?? r.project_raw, r.purpose, r.amount, r.currency, r.status]),
+      ["Employee", "Employee ID", "Department", "Date", "Return", "From", "To", "Mode", "Provider", "PNR", "Ticket", "Project", "Purpose", "Amount", "Currency", "Status", "Saved", "How it was saved"],
+      trips.map((r) => [summary.employee_name, summary.employee_code, summary.department, r.departure_date, r.return_date, r.origin, r.destination, r.booking_type, r.airline_or_provider, r.booking_reference, r.ticket_number, r.project?.name ?? r.project_raw, r.purpose, r.amount, r.currency, r.status,
+        savedOf(r.id)?.savings_amount ?? null, savedOf(r.id)?.savings_reason ?? null]),
     );
     void recordReportGenerated("employee_travel_history", employeeId).catch(() => undefined);
   }
@@ -108,6 +118,7 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
           ["First trip", money.firstTrip], ["Last trip", money.lastTrip],
           ["Expense claims", claims.length], ["Claims counted (waiting, approved, paid)", claimTotals.claims],
           ["Total spend (travel + claims)", money.spend + claimTotals.claims],
+          ["Saved (typed by the Travel Desk)", saved.saved], ["Trips with a saving", saved.trips],
           ["Travel requests", requests.length],
           ["Report date", new Date().toISOString().slice(0, 10)],
         ],
@@ -118,10 +129,11 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
       { name: "By project", headers: ["Project", "Trips", "Spend"], rows: money.byProject.map((m) => [m.key, m.trips, m.spend]) },
       {
         name: "Trips",
-        headers: ["Date", "Return", "From", "To", "Route", "Mode", "Provider", "PNR", "Ticket", "Project", "Purpose", "Booked on", "Payment", "Amount", "Currency", "Status", "File sheet", "File row"],
+        headers: ["Date", "Return", "From", "To", "Route", "Mode", "Provider", "PNR", "Ticket", "Project", "Purpose", "Booked on", "Payment", "Amount", "Currency", "Status", "File sheet", "File row", "Saved", "How it was saved"],
         rows: trips.map((r) => [r.departure_date, r.return_date, r.origin, r.destination, r.route, r.booking_type, r.airline_or_provider,
           r.booking_reference, r.ticket_number, r.project?.name ?? r.project_raw, r.purpose, r.booking_date, r.payment_mode,
-          r.amount === null ? null : Number(r.amount), r.currency, r.status, r.source_sheet, r.source_row]),
+          r.amount === null ? null : Number(r.amount), r.currency, r.status, r.source_sheet, r.source_row,
+          savedOf(r.id)?.savings_amount ?? null, savedOf(r.id)?.savings_reason ?? null]),
       },
       ...tables.map((tb, i) => ({
         name: `File ${i + 1} ${tb.title}`.replace(/[\\/?*[\]:]/g, " ").slice(0, 31),
@@ -192,11 +204,12 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
       {canGiveLogin && <EmployeeLoginCard profileId={employeeId} />}
       {canGiveLogin && <EmployeeSiteManagerCard employeeId={employeeId} employeeName={summary.employee_name} />}
 
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+      <div className={`grid gap-3 grid-cols-2 ${savings ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         <Stat label="Trips" value={String(money.trips)} detail={money.firstTrip ? `${formatDate(money.firstTrip)} to ${formatDate(money.lastTrip)}` : "None yet"} />
         <Stat label="Travel spend" value={formatMoney(money.spend)} detail={money.withoutCost ? `${money.withoutCost} trip(s) have no cost in the file` : "Cancelled bookings not included"} />
         <Stat label="Cancelled bookings" value={formatMoney(money.cancelledValue)} detail={`${money.cancelledTrips} cancelled · file total ${formatMoney(money.inFile)}`} />
         <Stat label="Total spent" value={formatMoney(money.spend + claimTotals.claims)} detail={`Travel + ${formatMoney(claimTotals.claims)} in claims`} />
+        {savings && <Stat label="Saved" value={formatMoney(saved.saved)} detail={saved.trips ? `On ${saved.trips} trip(s), typed by the Travel Desk` : canManage ? "Use Add saving on a trip below" : "No savings recorded yet"} />}
       </div>
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Stat label="Add-ons, reissues, fees" value={formatMoney(money.extras)} detail="Included in travel spend" />
@@ -262,7 +275,7 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
         {trips.length === 0 ? <Empty title="No trips yet" description="Trips appear here as soon as they are booked or uploaded." /> : view === "trips" ? (
           <div className="responsive-table">
             <table>
-              <thead><tr><th><span className="sr-only">Details</span></th><th>Date</th><th>Route</th><th>Provider / PNR</th><th>Project</th><th className="text-right">Amount</th><th>Status</th>{canManage && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <thead><tr><th><span className="sr-only">Details</span></th><th>Date</th><th>Route</th><th>Provider / PNR</th><th>Project</th><th className="text-right">Amount</th>{savings && <th>Saved</th>}<th>Status</th>{canManage && <th><span className="sr-only">Actions</span></th>}</tr></thead>
               <tbody>
                 {latestFirst.map((r) => {
                   const isOpen = !!open[r.id];
@@ -276,12 +289,20 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
                         <td>{r.airline_or_provider ?? "—"}<div className="table-subline">{r.booking_reference ?? ""}{r.ticket_number ? ` · ${r.ticket_number}` : ""}</div></td>
                         <td className="max-w-[200px] truncate" title={r.purpose ?? ""}><ProjectName name={r.project?.name ?? r.project_raw} link={canManage} /><div className="table-subline truncate">{r.purpose ?? ""}</div></td>
                         <td className="text-right">{formatMoney(r.amount, r.currency)}{(r.cost_lines?.length ?? 0) > 1 && <div className="table-subline">{r.cost_lines?.length} charges</div>}</td>
+                        {savings && (
+                          <td className="max-w-[240px]">
+                            {savedOf(r.id)?.savings_amount
+                              ? <><strong>{formatMoney(savedOf(r.id)!.savings_amount, r.currency)}</strong><div className="table-subline whitespace-normal" title={savedOf(r.id)!.savings_reason ?? ""}>{savedOf(r.id)!.savings_reason}</div></>
+                              : <span className="opacity-60">—</span>}
+                            {canManage && <div><button type="button" className="table-action" onClick={() => setSavingFor(r)}>{savedOf(r.id)?.savings_amount ? "Edit saving" : "Add saving"}</button></div>}
+                          </td>
+                        )}
                         <td><StatusPill status={r.status} /></td>
                         {canManage && <td><button type="button" className="table-action" onClick={() => setEditing(asRecord(r))}>Edit</button></td>}
                       </tr>
                       {isOpen && (
                         <tr>
-                          <td colSpan={canManage ? 8 : 7} style={{ background: "var(--surface-muted, transparent)" }}>
+                          <td colSpan={(canManage ? 8 : 7) + (savings ? 1 : 0)} style={{ background: "var(--surface-muted, transparent)" }}>
                             <div className="grid gap-3 md:grid-cols-2 text-xs p-2">
                               <div>
                                 <div className="card-kicker mb-1">Every detail from the file</div>
@@ -364,6 +385,15 @@ export default function EmployeeHistory({ employeeId, canManage, showBack, canGi
             </table>
           </div>
         </div>
+      )}
+
+      {savingFor && (
+        <TripSavingDialog
+          trip={savingFor}
+          saving={savedOf(savingFor.id)}
+          onClose={() => setSavingFor(null)}
+          onSaved={(s) => { setSavings((m) => new Map(m ?? []).set(savingFor.id, s)); setSavingFor(null); }}
+        />
       )}
 
       {(adding || editing) && (
