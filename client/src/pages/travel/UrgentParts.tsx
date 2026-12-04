@@ -142,7 +142,19 @@ export function UrgentTripsAlert({ requests, profileId, loaded }: { requests: Tr
     seen.current = new Set(rows.map((r) => r.id));
   }, [rows, loaded]);
 
-  if (!rows.length) return null;
+  // Always on the Director home, so the MD and Directors know where urgent trips appear.
+  if (!rows.length) {
+    return (
+      <section className="panel p-4 min-w-0 flex flex-wrap items-center gap-2" aria-label="Urgent trip requests">
+        <AlertTriangle size={18} className="shrink-0" style={{ color: "var(--saffron)" }} />
+        <span className="flex-1 min-w-0 text-sm">
+          <strong>Urgent trips</strong>
+          <span className="opacity-70"> · {loaded ? "No urgent trip requests waiting." : "Checking for urgent trip requests…"} Trips starting within {URGENT_DAYS} days show here first, for the MD and a Director to approve.</span>
+        </span>
+        <Link href="/travel/approvals" className="text-xs underline flex items-center gap-1">Travel requests <ArrowRight size={13} /></Link>
+      </section>
+    );
+  }
   return (
     <section className="panel p-4 min-w-0" style={{ borderColor: "var(--red)", borderLeftWidth: 4 }} aria-label="Urgent trip requests">
       <div className="flex flex-wrap items-center gap-2">
