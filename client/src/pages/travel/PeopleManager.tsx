@@ -14,6 +14,8 @@ import { listSitePeople, type SitePerson } from "../../lib/data/siteManagers";
 import { AssignSiteManagerDialog } from "./SiteParts";
 import { listProjectMembers, setPersonProject } from "../../lib/data/personProjects";
 import { resetSecondStep } from "../../lib/data/secondStep";
+import { ExpenseSavingCell, ExpenseSavingHistory, useExpenseSavings } from "./ExpenseSavingParts";
+import { formatMoney } from "./common";
 
 const DANGER = { background: "#dc2626", borderColor: "#dc2626", color: "#fff" };
 
@@ -47,6 +49,9 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
   }, []);
   useEffect(() => { loadProjects(); }, [loadProjects]);
   useLiveRefresh(["projects"], loadProjects);
+  // Expense saved: typed next to each person (Travel Desk and Director only).
+  const savings = useExpenseSavings();
+  const [savingsOf, setSavingsOf] = useState<Person | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -136,11 +141,12 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
         </>}
       />
       <PeopleTabs current="manage" />
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+      <div className={`grid gap-3 grid-cols-2 ${savings.ready ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         <Stat label="Active employees" value={String(counts.active)} />
         <Stat label="No sign-in yet" value={String(counts.noLogin)} detail="Use “Create login”" />
         <Stat label="Managers & staff" value={String(counts.managers)} detail="Not plain employees" />
         <Stat label="Deactivated" value={String(counts.inactive)} />
+        {savings.ready && <Stat label="Expense saved" value={formatMoney(Array.from(savings.sums.byEmployee.values()).reduce((s, t) => s + t.saved, 0))} detail="Typed next to each employee" />}
       </div>
 
       <div className="panel p-4 flex flex-wrap gap-2 items-center">
@@ -163,7 +169,7 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
         {loading ? <Loading /> : shown.length === 0 ? <Empty title="No employees found" description="Add an employee, or change the search and filter." /> : (
           <div className="responsive-table">
             <table>
-              <thead><tr><th className="w-8"><input type="checkbox" aria-label="Select all employees shown" checked={allPicked} disabled={!deletable.length} onChange={toggleAll} /></th><th>Employee</th><th>Department</th><th>Manager</th><th>Project</th><th>Role</th><th>Sign-in</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th className="w-8"><input type="checkbox" aria-label="Select all employees shown" checked={allPicked} disabled={!deletable.length} onChange={toggleAll} /></th><th>Employee</th><th>Department</th><th>Manager</th><th>Project</th><th>Role</th><th>Sign-in</th>{savings.ready && <th>Expense saved</th>}<th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {shown.map((p) => {
                   const me = p.id === profileId;
@@ -193,6 +199,12 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
                         ) : <span className="text-sm">{DB_ROLE_LABELS[p.role] ?? p.role}</span>}
                       </td>
                       <td>{!p.active ? <span className="status-badge status-cancelled"><span className="status-dot" />Deactivated</span> : p.has_login ? <span className="status-badge status-approved"><span className="status-dot" />Can sign in</span> : <span className="status-badge status-pending-approval"><span className="status-dot" />No login yet</span>}</td>
+                      {savings.ready && (
+                        <td>
+                          <ExpenseSavingCell name={p.full_name} target={{ employeeId: p.id }} total={savings.sums.byEmployee.get(p.id)}
+                            onSaved={savings.reload} onHistory={() => setSavingsOf(p)} />
+                        </td>
+                      )}
                       <td className="whitespace-nowrap"><div className="flex flex-wrap items-center gap-3">
                         {(manageable || me) && <button type="button" className="table-action" onClick={() => setEditing(p)}>Edit</button>}
                         {siteById.has(p.id) && <button type="button" className="table-action" onClick={() => setSiteFor(p)}>{siteById.get(p.id)?.site_manager_id ? "Change site manager" : "Assign to site manager"}</button>}
@@ -208,6 +220,11 @@ export default function PeopleManager({ profileId, isCeo }: { profileId: string;
           </div>
         )}
       </div>
+
+      {savingsOf && (
+        <ExpenseSavingHistory name={savingsOf.full_name} entries={savings.rows.filter((r) => r.employee_id === savingsOf.id)}
+          onClose={() => setSavingsOf(null)} onChanged={savings.reload} />
+      )}
 
       {editing && (
         <PersonDialog
