@@ -130,8 +130,8 @@ export function getSupabase(): SupabaseClient {
     // Refuse to run rather than ship an all-powerful key to every visitor.
     throw new Error("Refusing to start: a service-role/secret key was supplied to the browser. Use the anon/publishable key.");
   }
-  const installed = typeof window !== "undefined" && isInstalledApp();
-  const storage = typeof window !== "undefined" ? (installed ? window.localStorage : window.sessionStorage) : undefined;
+  const storage = typeof window !== "undefined" ? (isInstalledApp() ? window.localStorage : window.sessionStorage) : undefined;
+  const installed = typeof window !== "undefined" && storage === window.localStorage;
   client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
       flowType: "pkce",
