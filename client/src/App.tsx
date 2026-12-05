@@ -440,7 +440,7 @@ function SidebarPipes() {
 
 function Topbar({ onMenu, meta, user }: { onMenu: () => void; meta: { title: string }; user: AuthUser }) {
   const { theme, toggleTheme } = useTheme();
-  const initials = (user.username || "Trapple").slice(0, 2).toUpperCase();
+  const initials = ((user as { fullName?: string }).fullName || user.username || "Trapple").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
   return (
     <header className="topbar">
@@ -449,11 +449,9 @@ function Topbar({ onMenu, meta, user }: { onMenu: () => void; meta: { title: str
           <Menu size={20} />
         </button>
         <div className="breadcrumb">
-          <span className="text-[#667085] dark:text-[#94A3B8]">Mahathi Infra</span>
-          <ChevronRight size={13} className="text-[#94A3B8]" />
-          <span className="text-[#667085] dark:text-[#94A3B8]">Trapple</span>
-          <ChevronRight size={13} className="text-[#94A3B8]" />
-          <strong className="text-[#0F1A22] dark:text-[#F8FAFC]">{meta.title}</strong>
+          <span className="topbar-context">Trapple</span>
+          <ChevronRight size={13} className="topbar-context-sep" aria-hidden="true" />
+          <strong>{meta.title}</strong>
         </div>
       </div>
       <div className="topbar-actions">
@@ -470,7 +468,7 @@ function Topbar({ onMenu, meta, user }: { onMenu: () => void; meta: { title: str
         <Link href="/employee/profile" className="topbar-user hover:opacity-90 transition-opacity">
           <div className="avatar avatar-small">{initials}</div>
           <div className="topbar-user-copy">
-            <strong>{user.username}</strong>
+            <strong>{(user as { fullName?: string }).fullName || user.username}</strong>
             <span className={`role-pill role-pill-${user.role.toLowerCase()}`}>{(user as { isSiteManager?: boolean }).isSiteManager ? "Site manager" : roleLabels[user.role]}</span>
           </div>
           <ChevronDown size={15} className="muted-icon" />
@@ -528,16 +526,16 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
   // Supabase portals use the slim icon rail with fly-out menus.
   const rail = useMemo(() => (isSupabaseEnabled ? travelRail(role, !!(user as { isSiteManager?: boolean }).isSiteManager) : []), [role, user]);
   const useRail = rail.length > 0;
-  const railProps = { sections: rail, path, userName: user.username, userCode: user.employeeId || "", roleLabel: (user as { isSiteManager?: boolean }).isSiteManager ? "Site manager" : roleLabels[role], onLogout };
+  const railProps = { sections: rail, path, userName: (user as { fullName?: string }).fullName || user.username, userCode: user.employeeId || "", roleLabel: (user as { isSiteManager?: boolean }).isSiteManager ? "Site manager" : roleLabels[role], onLogout };
   if (useRail) {
     return (
       <div className="app-shell rail-shell">
         <div className={`sidebar-overlay ${mobileOpen ? "visible" : ""}`} onClick={() => setMobileOpen(false)} />
         <div className={`sidebar-drawer rail-drawer ${mobileOpen ? "open" : ""}`}>
-          <NavRail {...railProps} variant="drawer" logo={<Logo />} onClose={() => setMobileOpen(false)} />
+          <NavRail {...railProps} variant="drawer" logo={<Logo light={false} />} onClose={() => setMobileOpen(false)} />
         </div>
         <div className="desktop-sidebar rail-slot">
-          <NavRail {...railProps} variant="rail" logo={<Logo compact />} />
+          <NavRail {...railProps} variant="rail" logo={<Logo light={false} />} />
         </div>
         <ShellMain location={location} meta={meta} user={user} onMenu={() => setMobileOpen(true)} collapsed={false}>{children}</ShellMain>
         <Suspense fallback={null}><TrappleAIFloatingChat user={user} role={role} currentPath={path} /></Suspense>
@@ -588,10 +586,10 @@ function ShellMain({ children, location, meta, user, onMenu, collapsed }: { chil
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={location}
-            initial={{ opacity: 0, y: 16, filter: "blur(4px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: -8, filter: "blur(2px)", transition: { duration: 0.16 } }}
-            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
           >
             <Suspense fallback={<PageFallback />}>{children}</Suspense>
           </motion.div>

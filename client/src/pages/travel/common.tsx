@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { AlertTriangle, Inbox, Loader2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Inbox, Loader2 } from "lucide-react";
 
 export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: string; title: string; description?: string; actions?: ReactNode }) {
   return (
@@ -12,7 +12,6 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
       </div>
       <div className="heading-actions flex flex-wrap gap-2 items-center">
         {actions}
-        <span className="preview-chip"><ShieldCheck size={13} /> Secure workspace</span>
       </div>
     </div>
   );

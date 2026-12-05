@@ -484,7 +484,7 @@ export function LoginPage({
           title="Back to the Trapple home page"
           {...rise(0)}
         >
-          <Logo />
+          <Logo light={false} />
           <span className="auth-brand-org">Oil &amp; gas EPC · Hyderabad</span>
         </motion.button>
         <motion.div className="auth-header-actions" {...rise(0.05)}>
