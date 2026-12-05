@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useSpring } from "framer-motion";
-import { ArrowRight, BarChart3, Bot, CheckCircle2, ClipboardCheck, FileSpreadsheet, FolderKanban, KeyRound, Lock, Menu, Plane, Receipt, ScrollText, ShieldCheck, UsersRound, X } from "lucide-react";
+import { ArrowRight, BarChart3, Bot, Check, CheckCircle2, ClipboardCheck, FileSpreadsheet, FolderKanban, KeyRound, Lock, Menu, Plane, Receipt, ScrollText, ShieldCheck, UsersRound, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
 
@@ -315,7 +315,7 @@ function Hero({ onSignIn }: { onSignIn: () => void }) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0B1319] to-transparent" />
       </div>
 
-      <div className={`${container} relative z-10 lg:pb-24`}>
+      <div className={`${container} relative z-10 grid items-center gap-12 lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] lg:pb-24`}>
         <div className="max-w-[40rem]">
           <Kicker dark>Mahathi Infra Services · Travel desk</Kicker>
           <h1 className="lp-display mt-7 text-[clamp(2.4rem,4.6vw,4.6rem)] font-extrabold">
@@ -344,6 +344,7 @@ function Hero({ onSignIn }: { onSignIn: () => void }) {
             ))}
           </dl>
         </div>
+        <TripCardExample />
       </div>
 
       {/* scroll cue (still) */}
@@ -357,6 +358,64 @@ function Hero({ onSignIn }: { onSignIn: () => void }) {
         <span className="h-10 w-px bg-[#F2A93B]/60" />
       </button>
     </section>
+  );
+}
+
+/** A still example of a trip as people see it inside Trapple. Shown on wide screens only. */
+function TripCardExample() {
+  const steps: [string, string, boolean][] = [
+    ["Requested by Ravi", "2 Dec, 10:14", true],
+    ["Approved by the Director", "2 Dec, 16:40", true],
+    ["Ticket added by the Travel Desk", "3 Dec, 11:05", true],
+    ["Expense claim", "after the trip", false],
+  ];
+  return (
+    <figure className="relative ml-auto hidden w-full max-w-[440px] lg:block" aria-label="Example of a trip in Trapple">
+      <div className="absolute -right-3 -top-3 h-full w-full rounded-2xl border border-white/10 bg-[#0F1A22]/60" aria-hidden="true" />
+      <div className="relative rounded-2xl border border-white/15 bg-[#0F1A22] p-7 text-white">
+        <div className="flex items-center justify-between gap-3">
+          <span className="lp-mono text-[11px] uppercase tracking-[0.16em] text-white/55">Trip TR-2041</span>
+          <span className="rounded-full bg-[#1BA39C]/15 px-3 py-1 text-[12px] font-semibold text-[#5FD1C9]">Booked</span>
+        </div>
+        <div className="mt-6 flex items-end justify-between gap-4">
+          <div>
+            <div className="lp-display text-[40px] font-extrabold leading-none">HYD</div>
+            <div className="mt-1 text-[13px] text-white/60">Hyderabad</div>
+          </div>
+          <div className="mb-5 flex flex-1 items-center gap-2 text-white/35" aria-hidden="true">
+            <span className="h-px flex-1 border-t border-dashed border-white/30" />
+            <span className="text-[12px]">Train · 3AC</span>
+            <span className="h-px flex-1 border-t border-dashed border-white/30" />
+          </div>
+          <div className="text-right">
+            <div className="lp-display text-[40px] font-extrabold leading-none">PRDP</div>
+            <div className="mt-1 text-[13px] text-white/60">Paradip</div>
+          </div>
+        </div>
+        <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5 text-[13px]">
+          <div><dt className="text-white/50">Traveller</dt><dd className="mt-1 font-semibold">Ravi Kumar</dd></div>
+          <div><dt className="text-white/50">Leaves</dt><dd className="mt-1 font-semibold">Mon 7 Dec, 06:20</dd></div>
+          <div><dt className="text-white/50">Project</dt><dd className="mt-1 font-semibold">Paradip Terminal</dd></div>
+          <div><dt className="text-white/50">PNR</dt><dd className="lp-mono mt-1 font-semibold">452 188 7310</dd></div>
+        </dl>
+        <ol className="mt-6 space-y-3 border-t border-white/10 pt-5">
+          {steps.map(([label, when, done]) => (
+            <li key={label} className="flex items-center gap-3 text-[13px]">
+              <span className={`grid h-5 w-5 flex-none place-items-center rounded-full border ${done ? "border-[#1BA39C] bg-[#1BA39C] text-[#0B1319]" : "border-white/30"}`} aria-hidden="true">
+                {done && <Check className="h-3 w-3" strokeWidth={3} />}
+              </span>
+              <span className={`flex-1 ${done ? "text-white" : "text-white/50"}`}>{label}</span>
+              <span className="text-white/45">{when}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-white/[0.04] px-4 py-3 text-[13px]">
+          <span className="text-white/60">Fare <strong className="ml-1 font-semibold text-white">₹1,890</strong></span>
+          <span className="text-white/60">Saved <strong className="ml-1 font-semibold text-[#F2A93B]">₹3,600</strong> · train, not a flight</span>
+        </div>
+      </div>
+      <figcaption className="mt-4 text-right text-[12px] text-white/40">Example trip</figcaption>
+    </figure>
   );
 }
 
