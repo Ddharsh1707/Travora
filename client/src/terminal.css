@@ -677,11 +677,7 @@ table thead th {
   letter-spacing: -0.035em !important;
 }
 .auth-gradient-text {
-  background: linear-gradient(90deg, var(--amber), #F6BC55 40%, var(--process)) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  color: transparent !important;
+  color: var(--amber) !important;
   animation: none !important;
 }
 .auth-page .auth-story p { color: rgba(255, 255, 255, 0.68) !important; }
