@@ -16,11 +16,10 @@ import {
   UserRound,
   XCircle,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Logo } from "../components/Logo";
 
-const TerminalScene3D = lazy(() => import("../components/TerminalScene3D"));
 import { useTheme } from "../contexts/ThemeContext";
 import { getResolvedUrl, login as loginApi, persistAuth, type AuthUser } from "../lib/api";
 import { isSupabaseEnabled } from "../lib/supabase";
@@ -58,80 +57,6 @@ type Mode = "signin" | "signup" | "check-email" | "second-step" | "forgot" | "re
 type PendingStep = Exclude<SecondStepState, { kind: "none" }>;
 
 const ease = [0.16, 1, 0.3, 1] as const;
-
-/* ------------------------------------------------------------------------- */
-/* Background: a live 3D oil and gas terminal. If WebGL is not available,   */
-/* a flat plant drawing with product flowing through the pipes is shown.    */
-/* ------------------------------------------------------------------------- */
-
-const ROUTES = [
-  "M -40 820 H 420 V 540 H 820",
-  "M 80 520 H 260 V 420 H 520 C 640 420, 680 300, 820 300",
-  "M -60 220 C 220 120, 520 160, 860 90",
-];
-
-const TANKS = [
-  { x: 668, y: 470, w: 64, h: 70, level: 0.6 },
-  { x: 742, y: 490, w: 52, h: 50, level: 0.35 },
-];
-
-function AuthScene() {
-  const reduce = useReducedMotion();
-  const [flat, setFlat] = useState(false);
-  const onFail = useCallback(() => setFlat(true), []);
-  if (flat) return <AuthBackdrop />;
-  return (
-    <motion.div className="auth-scene" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.4, ease }}>
-      <Suspense fallback={<AuthBackdrop />}>
-        <TerminalScene3D className="auth-scene-canvas" onFail={onFail} reduceMotion={!!reduce} shift={-0.04} />
-      </Suspense>
-      <div className="auth-scene-shade" />
-    </motion.div>
-  );
-}
-
-function AuthBackdrop() {
-  const reduce = useReducedMotion();
-  return (
-    <div className="auth-backdrop" aria-hidden="true">
-      <svg className="auth-routes" viewBox="0 0 820 900" preserveAspectRatio="xMidYMid slice">
-        {TANKS.map((t, i) => (
-          <g key={i}>
-            <motion.rect
-              className="auth-tank-fill"
-              x={t.x + 2}
-              width={t.w - 4}
-              initial={{ y: t.y + t.h, height: 0 }}
-              animate={{ y: t.y + t.h - t.h * t.level, height: t.h * t.level }}
-              transition={{ duration: reduce ? 0 : 2.4, delay: reduce ? 0 : 0.6 + i * 0.3, ease }}
-            />
-            <rect className="auth-tank" x={t.x} y={t.y} width={t.w} height={t.h} rx="3" />
-            <path className="auth-tank" d={`M${t.x} ${t.y} Q${t.x + t.w / 2} ${t.y - 18} ${t.x + t.w} ${t.y}`} />
-          </g>
-        ))}
-        <circle className="auth-tank" cx="735" cy="330" r="38" />
-        <path className="auth-tank-line" d="M708 357 L700 420 M762 357 L770 420" />
-        {ROUTES.map((d, i) => (
-          <g key={d}>
-            <path d={d} className="auth-route-base" />
-            <motion.path
-              d={d}
-              className="auth-route-live"
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 1 }}
-              transition={{ duration: reduce ? 0 : 2.4, delay: reduce ? 0 : 0.4 + i * 0.35, ease: "easeInOut" }}
-            />
-            {!reduce && (
-              <circle r="3.5" className="auth-route-dot">
-                <animateMotion dur={`${10 + i * 4}s`} begin={`${i * 1.5}s`} repeatCount="indefinite" path={d} />
-              </circle>
-            )}
-          </g>
-        ))}
-      </svg>
-    </div>
-  );
-}
 
 /* ------------------------------------------------------------------------- */
 /* Form pieces                                                                */
@@ -550,7 +475,6 @@ export function LoginPage({
   return (
     <>
     <div className="auth-page">
-      <AuthScene />
 
       <header className="auth-header">
         <motion.button
