@@ -732,3 +732,7 @@
 .lp-h3 + .lp-body, .lp-h3 + ul { margin-top: 10px !important; }
 .lp-cta .lp-kicker + .lp-h2 { color: #FFFFFF; }
 @media (min-width: 768px) { .lp-nav .lp-icon-button { display: none; } }
+
+/* --------------------------------------------------------------------------
+   19. Portal colour identities (work in progress)
+   -------------------------------------------------------------------------- */
