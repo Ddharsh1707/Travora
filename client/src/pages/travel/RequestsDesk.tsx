@@ -13,6 +13,7 @@ import { AssignmentBadge } from "./RequestParts";
 import { SiteActionNotice, useTicketSiteStatus } from "./TravelHistory";
 import { canDecideRequest, urgentFirst, urgentWaitingFor } from "../../lib/data/urgentTrips";
 import { MdPicker, UrgentBadge, useCompanyMd } from "./UrgentParts";
+import { PolicyBadge, PolicyNotice } from "./PolicyParts";
 
 const TABS: Array<{ key: RequestStatus | "all"; label: string }> = [
   { key: "pending", label: "Pending MD approval" },
@@ -135,9 +136,10 @@ export default function RequestsDesk({ profileId, isMd = false }: { profileId: s
                 <Link href={`/travel/employees/${r.employee_id}`} className="font-semibold hover:underline">{r.employee?.full_name ?? "Employee"}</Link>
                 <span className="text-xs opacity-60">{r.employee?.employee_id}{r.employee?.department ? ` · ${r.employee.department}` : ""}</span>
                 <span className="text-xs opacity-60">· sent {formatDate(r.created_at)}</span>
-                <span className="ml-auto flex flex-wrap items-center gap-2"><UrgentBadge r={r} /><AssignmentBadge r={r} /><RequestStatusBadge status={r.status} /></span>
+                <span className="ml-auto flex flex-wrap items-center gap-2"><UrgentBadge r={r} /><PolicyBadge r={r} /><AssignmentBadge r={r} /><RequestStatusBadge status={r.status} /></span>
               </div>
               <RequestDetails r={r} />
+              <PolicyNotice r={r} />
               {r.status === "pending" && r.is_urgent && <RequestDecision r={r} forEmployee={false} />}
               {r.status === "pending" ? (
                 canDecide(r) ? (

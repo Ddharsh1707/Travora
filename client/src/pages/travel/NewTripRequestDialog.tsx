@@ -5,11 +5,13 @@ import ModalPortal from "../../components/ModalPortal";
 import { TIMES_OF_DAY, createMyRequest } from "../../lib/data/travel";
 import { URGENT_DAYS, isUrgentDate } from "../../lib/data/urgentTrips";
 import { labelFor } from "./common";
+import { policyReasonMissing } from "../../lib/data/travelPolicy";
+import { PolicyBox, usePolicyPreview } from "./PolicyParts";
 
 const BLANK = {
   origin: "", destination: "", departure_date: "", return_date: "", purpose: "", travel_type: "flight", estimated_cost: "",
   project_name: "", preferred_time: "", return_preferred_time: "", hotel_required: false, hotel_city: "", hotel_check_in: "", hotel_check_out: "",
-  contact_phone: "", notes: "", cab_required: false, cab_details: "",
+  contact_phone: "", notes: "", cab_required: false, cab_details: "", policy_reason: "",
 };
 type Form = typeof BLANK;
 
@@ -22,6 +24,12 @@ export function NewTripRequestDialog({ profileId, onClose, onSent }: { profileId
   const [form, setForm] = useState<Form>(BLANK);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  // Travel policy (20261205140000_travel_policy.sql): what this person may book, and any flags.
+  const policy = usePolicyPreview({
+    employeeId: profileId, travelType: form.travel_type, departureDate: form.departure_date,
+    hotelRequired: form.hotel_required, city: form.hotel_city || form.destination,
+  });
+  const outOfPolicy = (policy?.flags.length ?? 0) > 0;
 
   const set = (key: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const value = e.target instanceof HTMLInputElement && e.target.type === "checkbox" ? e.target.checked : e.target.value;
@@ -30,10 +38,14 @@ export function NewTripRequestDialog({ profileId, onClose, onSent }: { profileId
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (policyReasonMissing(policy?.flags, form.policy_reason)) {
+      setFormError("This trip is outside the travel policy. Please say why you need it.");
+      return;
+    }
     setSaving(true);
     setFormError("");
     try {
-      await createMyRequest(profileId, { ...form, estimated_cost: form.estimated_cost === "" ? undefined : form.estimated_cost } as never);
+      await createMyRequest(profileId, { ...form, policy_reason: outOfPolicy ? form.policy_reason : "", estimated_cost: form.estimated_cost === "" ? undefined : form.estimated_cost } as never);
       if (isUrgentDate(form.departure_date)) toast.success("Urgent request sent straight to the MD and the Directors");
       else toast.success("Request sent to the Director and Travel Desk");
       setForm(BLANK);
@@ -105,6 +117,12 @@ export function NewTripRequestDialog({ profileId, onClose, onSent }: { profileId
         )}
         <label className="field mt-3"><span>Anything else (seat, meal, ID proof, special needs)</span><textarea value={form.notes} onChange={set("notes")} maxLength={2000} rows={2} /></label>
 
+        <PolicyBox preview={policy} hotelRequired={form.hotel_required} />
+        {outOfPolicy && (
+          <label className="field mt-3"><span>Why do you need this trip outside the travel policy? (required)</span>
+            <textarea value={form.policy_reason} onChange={set("policy_reason")} required maxLength={1000} rows={2} placeholder="e.g. The client called an urgent meeting at site" />
+          </label>
+        )}
         {formError && <p className="text-sm text-red-600 mt-3" role="alert">{formError}</p>}
         <div className="dialog-actions">
           <button type="button" className="button button-ghost" onClick={onClose}>Cancel</button>

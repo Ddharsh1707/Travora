@@ -90,6 +90,11 @@ export type TravelRequest = {
   md_approved_by_name?: string | null;
   md_approved_at?: string | null;
   md_approval_skipped?: boolean;
+  // Travel policy check (20261205140000_travel_policy.sql); null flags = sent before the check existed
+  policy_band?: string | null;
+  policy_flags?: string[] | null;
+  policy_reason?: string | null;
+  policy_checked_at?: string | null;
   // Urgent trips: the MD and a Director both approve (20261204230000_urgent_trip_approvals.sql)
   is_urgent?: boolean;
   urgent_since?: string | null;
@@ -285,6 +290,8 @@ export const travelRequestInput = z
     // A cab, with a short note of where and when (20261203210000_assign_trip_cab.sql)
     cab_required: z.boolean().default(false),
     cab_details: z.string().trim().max(500, "Keep the cab details under 500 characters").optional().transform((v) => (v ? v : null)),
+    // Why the trip is outside the travel policy (20261205140000_travel_policy.sql)
+    policy_reason: z.string().trim().max(1000, "Keep the reason under 1000 characters").optional().transform((v) => (v ? v : null)),
   })
   .refine((v) => !v.return_date || v.return_date >= v.departure_date, { message: "Return date is before the travel date", path: ["return_date"] })
   .refine((v) => !v.hotel_check_in || !v.hotel_check_out || v.hotel_check_out >= v.hotel_check_in, { message: "Hotel check-out is before check-in", path: ["hotel_check_out"] })

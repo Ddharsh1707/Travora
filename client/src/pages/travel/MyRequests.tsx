@@ -9,6 +9,7 @@ import { respondToTrip } from "../../lib/data/assignedTrips";
 import { RequestTickets, useRequestTickets } from "./RequestTickets";
 import { NewTripRequestDialog } from "./NewTripRequestDialog";
 import { UrgentBadge } from "./UrgentParts";
+import { PolicyBadge, PolicyNotice } from "./PolicyParts";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -121,9 +122,10 @@ export default function MyRequests({ profileId }: { profileId: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="text-base">{r.origin} → {r.destination}</strong>
                 <span className="text-xs opacity-70">{labelFor(r.travel_type)}</span>
-                <span className="ml-auto flex flex-wrap items-center gap-2"><UrgentBadge r={r} /><AssignmentBadge r={r} forEmployee /><RequestStatusBadge status={r.status} /></span>
+                <span className="ml-auto flex flex-wrap items-center gap-2"><UrgentBadge r={r} /><PolicyBadge r={r} /><AssignmentBadge r={r} forEmployee /><RequestStatusBadge status={r.status} /></span>
               </div>
               <RequestDetails r={r} />
+              <PolicyNotice r={r} />
               <div className="border-t pt-3 flex flex-wrap items-start gap-3" style={{ borderColor: "var(--line)" }}>
                 <div className="flex-1 min-w-0"><RequestDecision r={r} /></div>
                 {r.status === "pending" && !r.assignment_status && <button type="button" className="table-action table-action-danger" onClick={() => cancel(r.id)}>Cancel request</button>}

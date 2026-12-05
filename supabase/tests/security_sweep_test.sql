@@ -145,7 +145,9 @@ declare
   me constant uuid := '5e000000-0000-0000-0000-0000000000a1';
   my_login constant uuid := '5e100000-0000-0000-0000-0000000000a1';
   -- Shared reference data any signed-in user may read.
-  shared constant text[] := array['companies', 'locations'];
+  shared constant text[] := array['companies', 'locations',
+    -- the company's travel policy (20261205140000): rules, not personal data
+    'policy_bands', 'policy_designations', 'policy_cities', 'policy_settings'];
   checked int := 0;
 begin
   for r in
