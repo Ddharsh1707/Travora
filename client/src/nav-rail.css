@@ -408,3 +408,115 @@
   word-break: break-all;
   user-select: all;
 }
+
+
+/* =====================================================================
+   One look for every portal: Employee, Travel Desk, Director and Site
+   manager. Same rules as the first page (Dec 2026, asked for by the
+   owners): one button size, one text size on buttons, nothing smaller
+   than 11px, the same card padding and corners, and calm controls with
+   no shine, glow or lift. Colours and fonts are unchanged. Only applies
+   inside the signed-in app (pages that show .app-shell, pop-ups included), not the first page or sign-in.
+   ===================================================================== */
+
+/* Buttons: 40px high, 13px text, 10px corners, everywhere. */
+body:has(.app-shell) .button {
+  min-height: 40px !important;
+  padding: 0 18px !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+body:has(.app-shell) .button-primary { box-shadow: none !important; }
+body:has(.app-shell) .button-primary::after { display: none !important; }
+body:has(.app-shell) .button-primary:hover:not(:disabled) { box-shadow: none !important; transform: none !important; }
+body:has(.app-shell) .button-ghost:hover:not(:disabled) { transform: none !important; }
+body:has(.app-shell) .button:active:not(:disabled) { transform: none !important; }
+body:has(.app-shell) .icon-button { width: 36px; height: 36px; min-height: 36px; border-radius: 10px; }
+body:has(.app-shell) .table-action { min-height: 32px; font-size: 12px !important; }
+body:has(.app-shell) .text-link, body:has(.app-shell) .panel-footer-link { font-size: 12px; }
+
+/* Cards: one inner padding and one corner size. */
+body:has(.app-shell) .stat-card { padding: 20px !important; border-radius: 14px !important; }
+body:has(.app-shell) .panel { border-radius: 14px; }
+@media (max-width: 570px) { body:has(.app-shell) .stat-card { padding: 16px !important; } }
+
+/* Labels and headings: steady sizes, no pulsing markers. */
+body:has(.app-shell) .eyebrow, body:has(.app-shell) .card-kicker { font-size: 11px !important; letter-spacing: 0.08em !important; }
+body:has(.app-shell) .eyebrow::before, body:has(.app-shell) .eyebrow::after { animation: none !important; }
+body:has(.app-shell) .section-heading { font-size: 17px !important; }
+body:has(.app-shell) .approval-pill, body:has(.app-shell) .status-badge { letter-spacing: 0.04em !important; }
+body:has(.app-shell) .journey-row:hover { transform: none; }
+
+/* Nothing smaller than 11px. */
+body:has(.app-shell) .admin-request-detail small,
+body:has(.app-shell) .approval-item span,
+body:has(.app-shell) .approval-pill,
+body:has(.app-shell) .aside-dark > span,
+body:has(.app-shell) .bar-group > span,
+body:has(.app-shell) .bi-count,
+body:has(.app-shell) .bi-filter > span,
+body:has(.app-shell) .bi-report-stat span,
+body:has(.app-shell) .bi-table th,
+body:has(.app-shell) .booking-empty,
+body:has(.app-shell) .booking-loading,
+body:has(.app-shell) .booking-notes p,
+body:has(.app-shell) .booking-notes small,
+body:has(.app-shell) .booking-request-summary span:not(.avatar):not(.status-badge),
+body:has(.app-shell) .card-kicker,
+body:has(.app-shell) .chart-y,
+body:has(.app-shell) .checkbox-label,
+body:has(.app-shell) .destination-item span,
+body:has(.app-shell) .detail-row small,
+body:has(.app-shell) .detail-row strong,
+body:has(.app-shell) .drawer-route span,
+body:has(.app-shell) .drawer-status,
+body:has(.app-shell) .eyebrow,
+body:has(.app-shell) .form-error-message,
+body:has(.app-shell) .form-note,
+body:has(.app-shell) .group-per-person-pill,
+body:has(.app-shell) .inline-link,
+body:has(.app-shell) .journey-main span,
+body:has(.app-shell) .journey-project,
+body:has(.app-shell) .notification-copy small,
+body:has(.app-shell) .notification-copy span,
+body:has(.app-shell) .notification-mark-read,
+body:has(.app-shell) .notification-panel-header .text-link,
+body:has(.app-shell) .notification-state,
+body:has(.app-shell) .ops-hero-metric small,
+body:has(.app-shell) .ops-hero-metric span,
+body:has(.app-shell) .outcome-donut small,
+body:has(.app-shell) .outcome-legend,
+body:has(.app-shell) .preview-chip,
+body:has(.app-shell) .profile-copy span,
+body:has(.app-shell) .push-settings-hint,
+body:has(.app-shell) .recharts-text,
+body:has(.app-shell) .report-bar-row > div:first-child,
+body:has(.app-shell) .report-upcoming-row small,
+body:has(.app-shell) .report-upcoming-row time,
+body:has(.app-shell) .responsive-table th,
+body:has(.app-shell) .role-account,
+body:has(.app-shell) .role-pill,
+body:has(.app-shell) .settings-health small,
+body:has(.app-shell) .settings-note,
+body:has(.app-shell) .stat-detail,
+body:has(.app-shell) .stat-label,
+body:has(.app-shell) .status-badge,
+body:has(.app-shell) .support-link small,
+body:has(.app-shell) .sync-live-button,
+body:has(.app-shell) .table-journey small,
+body:has(.app-shell) .table-subline,
+body:has(.app-shell) .topbar-user-copy span,
+body:has(.app-shell) .upcoming-meta div,
+body:has(.app-shell) .upcoming-status,
+body:has(.app-shell) .urgent-badge-pill,
+body:has(.app-shell) .voucher-meta-item small,
+body:has(.app-shell) .workspace-copy span,
+body:has(.app-shell) table thead th,
+body:has(.app-shell) .text-\[9px\],
+body:has(.app-shell) .text-\[9\.5px\],
+body:has(.app-shell) .text-\[10px\],
+body:has(.app-shell) .text-\[10\.5px\] {
+  font-size: 11px !important;
+}
