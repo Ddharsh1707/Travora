@@ -1,41 +1,30 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useSpring } from "framer-motion";
-import { ArrowRight, BarChart3, Bot, Check, CheckCircle2, ClipboardCheck, FileSpreadsheet, FolderKanban, KeyRound, Lock, Menu, Plane, Receipt, ScrollText, ShieldCheck, UsersRound, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowRight, Bot, Check, ClipboardCheck, FileSpreadsheet, FolderKanban, HardHat, KeyRound, Lock, Menu, Plane, Receipt, ScrollText, ShieldCheck, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
 
-// The 3D intro is loaded on its own so the rest of the page paints first.
-
 /*
- * Public landing page in the Mahathi energy theme. Mahathi Infra Services
- * builds oil terminals, tank farms, pipelines, LPG spheres and fire
- * protection systems, so the page is drawn like a plant schematic: graphite
- * surfaces, a drawing-sheet grid, safety-amber highlights and product flowing
- * through pipes. Company facts here come from public company records only.
+ * Public first page, in the Trapple "Clarity" design (see design.css): a calm
+ * light page, one typeface, large headings, white cards with hairline borders
+ * and Trapple amber used only as a highlight. The first screen is still (no
+ * load-in effects); sections further down fade in gently as they arrive,
+ * unless the visitor asks for reduced motion. Company facts come from public
+ * company records only. Styles: the "lp-" block at the end of design.css.
  */
 
 interface LandingPageProps {
   onSignIn: () => void;
 }
 
-const ease = [0.16, 1, 0.3, 1] as const;
-const container = "mx-auto w-full max-w-[86rem] px-5 sm:px-8 lg:px-12";
+const ease = [0.2, 0.8, 0.2, 1] as const;
+const container = "mx-auto w-full max-w-[72rem] px-5 sm:px-8";
 
 const NAV = [
   { id: "platform", label: "Platform" },
   { id: "workflow", label: "Workflow" },
   { id: "portals", label: "Portals" },
   { id: "security", label: "Security" },
-];
-
-const CAPABILITIES = [
-  "Oil terminals",
-  "Storage tank farms",
-  "Pipelines",
-  "LPG spheres & bullets",
-  "Fire protection systems",
-  "Project planning & commissioning",
-  "Civil design & soil survey",
 ];
 
 const FEATURES = [
@@ -48,29 +37,17 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { code: "01", title: "Request", text: "An employee raises the trip with route, dates, purpose and project." },
-  { code: "02", title: "Decide", text: "The Director and Travel Desk see it together. One decision, with a reason." },
-  { code: "03", title: "Book", text: "The Travel Desk books, uploads tickets and keeps bulk site moves on one sheet." },
-  { code: "04", title: "Report", text: "Spend lands in project, travel and finance reports, ready to download." },
+  { code: "1", title: "Request", text: "An employee raises the trip with route, dates, purpose and project." },
+  { code: "2", title: "Decide", text: "The Director and Travel Desk see it together. One decision, with a reason." },
+  { code: "3", title: "Book", text: "The Travel Desk books, uploads tickets and keeps bulk site moves on one sheet." },
+  { code: "4", title: "Report", text: "Spend lands in project, travel and finance reports, ready to download." },
 ];
 
 const PORTALS = [
-  {
-    tag: "Employee",
-    title: "Employee portal",
-    points: ["Send a travel request in a minute", "See the decision and the reason", "Your upcoming trips and history", "Claim expenses with receipts"],
-  },
-  {
-    tag: "Travel Desk",
-    title: "Travel Desk portal",
-    points: ["Decide travel requests", "Upload Excel and PDF bookings", "Bulk bookings for site teams", "Employees, logins and claims"],
-    featured: true,
-  },
-  {
-    tag: "Director",
-    title: "Director Dashboard",
-    points: ["Company spend on one screen", "Approve requests and claims", "Project, travel and finance reports", "Ask the AI assistant"],
-  },
+  { tag: "Employee", title: "Employee portal", points: ["Send a travel request in a minute", "See the decision and the reason", "Your upcoming trips and history", "Tickets and documents in one place"] },
+  { tag: "Site manager", title: "Site manager portal", points: ["Your site team at a glance", "Send requests for your team", "Tickets for your team's trips", "History of every request"] },
+  { tag: "Travel Desk", title: "Travel Desk portal", points: ["Travel requests and tickets", "Upload Excel and PDF bookings", "Bulk bookings for site teams", "Employees, logins and claims"] },
+  { tag: "Director", title: "Director Dashboard", points: ["Company spend on one screen", "Approve requests and claims", "Project, travel and finance reports", "Ask the AI assistant"] },
 ];
 
 const SECURITY = [
@@ -80,116 +57,41 @@ const SECURITY = [
   { icon: KeyRound, title: "Company sign-in", text: "Work email logins created by the Director or Travel Desk. No public sign-ups." },
 ];
 
-/* ------------------------------------------------------------------------- */
-/* Building blocks                                                            */
-/* ------------------------------------------------------------------------- */
-
 function scrollToId(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const top = el.getBoundingClientRect().top + window.scrollY - 72;
-  window.scrollTo({ top, behavior: "smooth" });
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function Reveal({ children, delay = 0, className = "", y = 28 }: { children: ReactNode; delay?: number; className?: string; y?: number }) {
+/** Fades a block in once it scrolls into view (still for reduced motion). */
+function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: reduce ? 0 : y }}
+      initial={reduce ? false : { opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: reduce ? 0.3 : 0.9, ease, delay }}
+      transition={{ duration: 0.55, ease, delay }}
     >
       {children}
     </motion.div>
   );
 }
 
-/** Each word slides up from behind a mask. */
-function WordReveal({ lines, className = "", delay = 0, gradientLast = false, onLoad = false }: { lines: string[]; className?: string; delay?: number; gradientLast?: boolean; onLoad?: boolean }) {
-  const reduce = useReducedMotion();
-  let i = 0;
-  const trigger = onLoad ? { initial: "hidden", animate: "show" } : { initial: "hidden", whileInView: "show", viewport: { once: true, amount: 0.5 } };
+function SectionHeader({ kicker, title, intro, center = false }: { kicker: string; title: string; intro?: string; center?: boolean }) {
   return (
-    <motion.span className={`block ${className}`} aria-label={lines.join(" ")} {...trigger}>
-      {lines.map((line, li) => (
-        <span key={li} className="block" aria-hidden="true">
-          {line.split(" ").map((w, wi, arr) => {
-            const n = i++;
-            return (
-              <span key={wi} className="inline-block overflow-hidden pb-[0.1em] align-bottom">
-                <motion.span
-                  className={`inline-block ${gradientLast && li === lines.length - 1 ? "lp-gradient-text" : ""}`}
-                  variants={{
-                    hidden: { y: reduce ? 0 : "110%", opacity: reduce ? 0 : 1 },
-                    show: { y: "0%", opacity: 1, transition: { duration: reduce ? 0.3 : 1, ease, delay: delay + n * 0.055 } },
-                  }}
-                >
-                  {w}
-                  {wi < arr.length - 1 ? " " : ""}
-                </motion.span>
-              </span>
-            );
-          })}
-        </span>
-      ))}
-    </motion.span>
+    <Reveal className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
+      <p className="lp-kicker">{kicker}</p>
+      <h2 className="lp-h2 mt-3">{title}</h2>
+      {intro && <p className="lp-lead mt-4">{intro}</p>}
+    </Reveal>
   );
 }
 
-function Kicker({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
+function PrimaryButton({ children, onClick, small = false }: { children: ReactNode; onClick?: () => void; small?: boolean }) {
   return (
-    <p className={`lp-mono inline-flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.2em] ${dark ? "text-[#F2A93B]" : "text-[#8A520B]"}`}>
-      <span className="h-2 w-2 bg-[#F2A93B] [clip-path:polygon(0_0,100%_50%,0_100%)]" />
+    <button type="button" onClick={onClick} className={`lp-btn-primary ${small ? "lp-btn-small" : ""}`}>
       {children}
-    </p>
-  );
-}
-
-function SectionHeader({ kicker, title, intro, dark = false }: { kicker: string; title: string[]; intro?: string; dark?: boolean }) {
-  return (
-    <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
-      <div className="lg:col-span-7">
-        <Reveal><Kicker dark={dark}>{kicker}</Kicker></Reveal>
-        <h2 className={`lp-display mt-6 text-[clamp(2.2rem,4.6vw,4.2rem)] font-extrabold ${dark ? "text-white" : "text-[#0F1A22]"}`}>
-          <WordReveal lines={title} />
-        </h2>
-      </div>
-      {intro && (
-        <Reveal delay={0.15} className="lg:col-span-4 lg:col-start-9">
-          <p className={`text-base leading-relaxed md:text-lg ${dark ? "text-white/65" : "text-[#56656F]"}`}>{intro}</p>
-        </Reveal>
-      )}
-    </div>
-  );
-}
-
-function PrimaryButton({ children, onClick, className = "" }: { children: ReactNode; onClick?: () => void; className?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`lp-btn group inline-flex h-12 items-center gap-3 rounded-[10px] bg-[#F2A93B] px-6 text-[14px] font-bold text-[#0F1A22] transition-colors hover:bg-[#F4B248] ${className}`}
-      style={{ fontFamily: "var(--font-heading)" }}
-    >
-      {children}
-      <ArrowRight className="h-4 w-4" />
-    </button>
-  );
-}
-
-function GhostButton({ children, onClick, dark = true }: { children: ReactNode; onClick?: () => void; dark?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex h-12 items-center gap-2 rounded-[10px] border px-6 text-[14px] font-semibold transition-colors ${
-        dark ? "border-white/20 text-white hover:border-[#F2A93B] hover:text-[#F2A93B]" : "border-[#CBD1CB] text-[#0F1A22] hover:border-[#0F1A22]"
-      }`}
-      style={{ fontFamily: "var(--font-heading)" }}
-    >
-      {children}
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
     </button>
   );
 }
@@ -197,18 +99,9 @@ function GhostButton({ children, onClick, dark = true }: { children: ReactNode; 
 function Navbar({ onSignIn }: { onSignIn: () => void }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState("");
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 30);
-      let current = "";
-      for (const n of NAV) {
-        const el = document.getElementById(n.id);
-        if (el && el.getBoundingClientRect().top < window.innerHeight * 0.4) current = n.id;
-      }
-      setActive(current);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -227,71 +120,50 @@ function Navbar({ onSignIn }: { onSignIn: () => void }) {
 
   const go = (id: string) => {
     setOpen(false);
-    setTimeout(() => scrollToId(id), open ? 300 : 0);
+    setTimeout(() => scrollToId(id), open ? 200 : 0);
   };
 
   return (
     <>
-      <motion.header
-        className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled ? "border-b border-white/10 bg-[#0B1319]/85 backdrop-blur-xl" : "bg-transparent"}`}
-      >
-        <div className={`${container} flex h-[72px] items-center justify-between`}>
-          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Back to top">
-            <Logo light />
+      <header className={`lp-nav ${scrolled ? "scrolled" : ""}`}>
+        <div className={`${container} flex h-16 items-center justify-between gap-4`}>
+          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Back to top" className="rounded-lg">
+            <Logo light={false} />
           </button>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Sections">
             {NAV.map((n) => (
-              <button
-                key={n.id}
-                type="button"
-                onClick={() => go(n.id)}
-                className={`relative rounded-lg px-4 py-2 text-[14px] font-medium transition-colors ${active === n.id ? "text-white" : "text-white/60 hover:text-white"}`}
-              >
-                {active === n.id && <motion.span layoutId="lp-nav" className="absolute inset-0 -z-10 rounded-lg bg-white/[0.07]" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}
-                {n.label}
-              </button>
+              <button key={n.id} type="button" onClick={() => go(n.id)} className="lp-nav-link">{n.label}</button>
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            <PrimaryButton onClick={onSignIn} className="!h-11 !px-5">Sign in</PrimaryButton>
-            <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-white/15 text-white md:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+            <PrimaryButton onClick={onSignIn} small>Sign in</PrimaryButton>
+            <button type="button" className="lp-icon-button md:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </button>
           </div>
         </div>
-      </motion.header>
+      </header>
 
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-[60] bg-[#0B1319] text-white md:hidden"
-            initial={{ clipPath: "circle(0% at calc(100% - 40px) 36px)" }}
-            animate={{ clipPath: "circle(150% at calc(100% - 40px) 36px)" }}
-            exit={{ clipPath: "circle(0% at calc(100% - 40px) 36px)" }}
-            transition={{ duration: 0.6, ease }}
+            className="lp-menu md:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease }}
           >
-            <div className={`${container} flex h-[72px] items-center justify-between`}>
-              <Logo light />
-              <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-white/15" onClick={() => setOpen(false)} aria-label="Close menu">
+            <div className={`${container} flex h-16 items-center justify-between`}>
+              <Logo light={false} />
+              <button type="button" className="lp-icon-button" onClick={() => setOpen(false)} aria-label="Close menu">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className={`${container} mt-8 flex flex-col`} aria-label="Sections">
-              {NAV.map((n, i) => (
-                <motion.button
-                  key={n.id}
-                  type="button"
-                  onClick={() => go(n.id)}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.15 + i * 0.06, duration: 0.5, ease }}
-                  className="lp-display flex items-center justify-between border-b border-white/10 py-5 text-left text-3xl font-extrabold"
-                >
-                  {n.label}
-                  <span className="lp-mono text-xs text-[#F2A93B]">0{i + 1}</span>
-                </motion.button>
+            <nav className={`${container} mt-4 flex flex-col`} aria-label="Sections">
+              {NAV.map((n) => (
+                <button key={n.id} type="button" onClick={() => go(n.id)} className="lp-menu-link">{n.label}</button>
               ))}
-              <div className="mt-10">
+              <div className="mt-8">
                 <PrimaryButton onClick={onSignIn}>Sign in to Trapple</PrimaryButton>
               </div>
             </nav>
@@ -302,101 +174,52 @@ function Navbar({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-/* ------------------------------------------------------------------------- */
-/* Sections                                                                   */
-/* ------------------------------------------------------------------------- */
-
 function Hero({ onSignIn }: { onSignIn: () => void }) {
-  // The first screen is still: no 3D scene, no drawing, no load-in effects. Animation starts below the fold.
+  // The first screen is still: no scene, no drawing, no load-in effects.
   return (
-    <section id="top" className="relative flex min-h-[100svh] items-center overflow-hidden bg-[#070C10] pb-16 pt-28 text-white lg:pb-0 lg:pt-24">
-      <div className="lp-grid-dark absolute inset-0 opacity-60" aria-hidden="true">
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0B1319] to-transparent" />
-      </div>
-
-      <div className={`${container} relative z-10 lg:pb-24`}>
-        <div className="max-w-[40rem]">
-          <Kicker dark>Mahathi Infra Services · Travel desk</Kicker>
-          <h1 className="lp-display mt-7 text-[clamp(2.4rem,4.6vw,4.6rem)] font-extrabold">
-            <span className="block">Site teams move.</span>
-            <span className="block">Projects keep</span>
-            <span className="block lp-gradient-text">flowing.</span>
-          </h1>
-          <p className="mt-7 max-w-xl text-base leading-relaxed text-white/70 md:text-lg">
-            Trapple is the travel desk for the engineers, site crews and managers who build Mahathi's terminals, tank farms and
-            pipelines. Request a trip, get one clear decision from the Director and Travel Desk, book it, and see every rupee by project.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <PrimaryButton onClick={onSignIn}>Sign in to Trapple</PrimaryButton>
-            <GhostButton onClick={() => scrollToId("workflow")}>See how it works</GhostButton>
-          </div>
-          <dl className="mt-12 grid max-w-xl grid-cols-3 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10">
-            {[
-              ["Since", "2010"],
-              ["Head office", "Hyderabad"],
-              ["Group presence", "IN · GA · LR"],
-            ].map(([k, v]) => (
-              <div key={k} className="bg-[#0B1319] px-4 py-4">
-                <dt className="lp-mono text-[11px] uppercase tracking-[0.16em] text-white/55">{k}</dt>
-                <dd className="lp-display mt-1.5 text-[15px] font-bold text-white sm:text-lg">{v}</dd>
-              </div>
-            ))}
-          </dl>
+    <section id="top" className="lp-hero">
+      <div className={`${container} text-center`}>
+        <p className="lp-kicker">Mahathi Infra Services · Travel desk</p>
+        <h1 className="lp-h1 mx-auto mt-5 max-w-4xl">
+          Site teams move. Projects keep <span className="lp-accent">flowing.</span>
+        </h1>
+        <p className="lp-lead mx-auto mt-6 max-w-2xl">
+          Trapple is the travel desk for the engineers, site crews and managers who build Mahathi's terminals, tank farms and
+          pipelines. Request a trip, get one clear decision from the Director and Travel Desk, book it, and see every rupee by project.
+        </p>
+        <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <PrimaryButton onClick={onSignIn}>Sign in to Trapple</PrimaryButton>
+          <button type="button" className="lp-btn-ghost" onClick={() => scrollToId("workflow")}>See how it works</button>
         </div>
+        <dl className="lp-facts mx-auto mt-14">
+          {[
+            ["Since", "2010"],
+            ["Head office", "Hyderabad"],
+            ["Group presence", "IN · GA · LR"],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-
-      {/* scroll cue (still) */}
-      <button
-        type="button"
-        onClick={() => scrollToId("platform")}
-        className="lp-mono absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-white/55 hover:text-white lg:flex"
-        aria-label="Scroll to the platform section"
-      >
-        Scroll
-        <span className="h-10 w-px bg-[#F2A93B]/60" />
-      </button>
     </section>
-  );
-}
-
-function CapabilityTicker() {
-  const items = [...CAPABILITIES, ...CAPABILITIES];
-  return (
-    <div className="overflow-hidden border-y border-[#0F1A22]/10 bg-[#F2A93B] py-4 text-[#0F1A22]" aria-label="What Mahathi Infra Services builds">
-      <div className="lp-marquee flex w-max items-center gap-10">
-        {items.map((c, i) => (
-          <span key={i} className="lp-display flex items-center gap-10 whitespace-nowrap text-lg font-extrabold uppercase tracking-[0.02em]" aria-hidden={i >= CAPABILITIES.length}>
-            {c}
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#0F1A22" strokeWidth="2" /></svg>
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }
 
 function Platform() {
   return (
-    <section id="platform" className="lp-grid-light relative bg-[#F3F4F1] py-24 md:py-32">
+    <section id="platform" className="lp-section">
       <div className={container}>
-        <SectionHeader
-          kicker="The platform"
-          title={["Built for people", "who work on site."]}
-          intro="Mahathi's work happens at terminals, ports and pipeline corridors far from head office. Trapple keeps every trip, booking and claim in one place, so nobody chases emails."
-        />
-        <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <SectionHeader kicker="Platform" title="Everything a site trip needs, in one place." intro="From the first request to the final report, every step is on one screen for the people who need it." />
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f, i) => (
-            <Reveal key={f.title} delay={(i % 3) * 0.08}>
-              <article className="lp-card relative h-full overflow-hidden rounded-[14px] border border-[#E2E5E0] bg-white p-7">
-                <div className="flex items-start justify-between">
-                  <span className="grid h-12 w-12 place-items-center rounded-[10px] bg-[#0F1A22] text-[#F2A93B]">
-                    <f.icon className="h-5 w-5" />
-                  </span>
-                  <span className="lp-mono text-[11px] tracking-[0.16em] text-[#8796A0]">0{i + 1}</span>
-                </div>
-                <h3 className="mt-7 text-xl font-bold text-[#0F1A22]">{f.title}</h3>
-                <p className="mt-3 leading-relaxed text-[#56656F]">{f.text}</p>
-                <span className="lp-card-line absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r from-[#F2A93B] to-[#1BA39C]" />
+            <Reveal key={f.title} delay={(i % 3) * 0.06}>
+              <article className="lp-card h-full">
+                <span className="lp-card-icon"><f.icon className="h-5 w-5" aria-hidden="true" /></span>
+                <h3 className="lp-h3 mt-5">{f.title}</h3>
+                <p className="lp-body mt-2">{f.text}</p>
               </article>
             </Reveal>
           ))}
@@ -407,38 +230,21 @@ function Platform() {
 }
 
 function Workflow() {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 80%", "end 60%"] });
-  const progress = useSpring(scrollYProgress, { stiffness: 80, damping: 24 });
-  const scale = reduce ? 1 : progress;
   return (
-    <section id="workflow" className="lp-grid-dark relative overflow-hidden bg-[#0B1319] py-24 text-white md:py-32">
+    <section id="workflow" className="lp-section lp-section-alt">
       <div className={container}>
-        <SectionHeader
-          dark
-          kicker="Workflow"
-          title={["From request", "to report."]}
-          intro="Four steps, one line. Each trip moves through the same pipeline, and everyone sees where it stands."
-        />
-        <div ref={ref} className="relative mt-20">
-          {/* the pipeline */}
-          <div className="absolute left-0 right-0 top-[27px] hidden h-[6px] rounded-full bg-white/10 md:block" />
-          <motion.div className="absolute left-0 right-0 top-[27px] hidden h-[6px] origin-left rounded-full bg-gradient-to-r from-[#F2A93B] to-[#1BA39C] md:block" style={{ scaleX: scale }} />
-          <ol className="relative grid gap-10 md:grid-cols-4 md:gap-6">
-            {STEPS.map((s, i) => (
-              <Reveal key={s.code} delay={i * 0.12}>
-                <li className="relative">
-                  <div className="relative z-10 grid h-[60px] w-[60px] place-items-center rounded-full border-2 border-[#F2A93B] bg-[#0B1319]">
-                    <span className="lp-mono text-sm font-semibold text-[#F2A93B]">{s.code}</span>
-                  </div>
-                  <h3 className="mt-6 text-2xl font-extrabold">{s.title}</h3>
-                  <p className="mt-3 max-w-[18rem] leading-relaxed text-white/60">{s.text}</p>
-                </li>
-              </Reveal>
-            ))}
-          </ol>
-        </div>
+        <SectionHeader kicker="Workflow" title="Four steps. No chasing." intro="Everyone sees the same request, the same decision and the same booking." center />
+        <ol className="lp-steps mt-14">
+          {STEPS.map((s, i) => (
+            <Reveal key={s.code} delay={i * 0.06}>
+              <li className="lp-step">
+                <span className="lp-step-num" aria-hidden="true">{s.code}</span>
+                <h3 className="lp-h3 mt-4">{s.title}</h3>
+                <p className="lp-body mt-2">{s.text}</p>
+              </li>
+            </Reveal>
+          ))}
+        </ol>
       </div>
     </section>
   );
@@ -446,36 +252,21 @@ function Workflow() {
 
 function Portals({ onSignIn }: { onSignIn: () => void }) {
   return (
-    <section id="portals" className="bg-[#F3F4F1] py-24 md:py-32">
+    <section id="portals" className="lp-section">
       <div className={container}>
-        <SectionHeader kicker="Three portals" title={["Everyone sees", "just their part."]} intro="Employees, the Travel Desk and the Director each get a short menu built for their job. Nothing repeated, nothing in the way." />
-        <div className="mt-16 grid gap-4 lg:grid-cols-3">
+        <SectionHeader kicker="Portals" title="A clear home for every role." intro="Each person signs in to the screens their job needs, and nothing else." />
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {PORTALS.map((p, i) => (
-            <Reveal key={p.tag} delay={i * 0.1}>
-              <article
-                className={`lp-card relative flex h-full flex-col overflow-hidden rounded-[14px] border p-7 ${
-                  p.featured ? "border-[#0F1A22] bg-[#0F1A22] text-white" : "border-[#E2E5E0] bg-white text-[#0F1A22]"
-                }`}
-              >
-                <span className={`lp-mono w-fit rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.16em] ${p.featured ? "bg-[#F2A93B] text-[#0F1A22]" : "bg-[#0F1A22]/[0.06] text-[#56656F]"}`}>{p.tag}</span>
-                <h3 className="mt-6 text-2xl font-extrabold">{p.title}</h3>
-                <ul className="mt-7 flex-1 space-y-3.5">
+            <Reveal key={p.tag} delay={i * 0.06}>
+              <article className="lp-card flex h-full flex-col">
+                <span className="lp-tag">{p.tag === "Site manager" ? <HardHat className="h-3.5 w-3.5" aria-hidden="true" /> : null}{p.tag}</span>
+                <h3 className="lp-h3 mt-4">{p.title}</h3>
+                <ul className="mt-4 grid gap-2.5">
                   {p.points.map((pt) => (
-                    <li key={pt} className={`flex items-start gap-3 ${p.featured ? "text-white/75" : "text-[#56656F]"}`}>
-                      <CheckCircle2 className={`mt-0.5 h-4 w-4 shrink-0 ${p.featured ? "text-[#F2A93B]" : "text-[#1BA39C]"}`} />
-                      {pt}
-                    </li>
+                    <li key={pt} className="lp-body flex items-start gap-2.5"><Check className="lp-check mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{pt}</li>
                   ))}
                 </ul>
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  className={`group mt-9 inline-flex items-center gap-2 text-sm font-bold ${p.featured ? "text-[#F2A93B]" : "text-[#0F1A22]"}`}
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
-                  Open the {p.tag} portal <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </button>
-                <span className="lp-card-line absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r from-[#F2A93B] to-[#1BA39C]" />
+                <button type="button" onClick={onSignIn} className="lp-text-link mt-auto pt-6">Sign in <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></button>
               </article>
             </Reveal>
           ))}
@@ -487,26 +278,18 @@ function Portals({ onSignIn }: { onSignIn: () => void }) {
 
 function Security() {
   return (
-    <section id="security" className="bg-white py-24 md:py-32">
-      <div className={`${container} grid gap-14 lg:grid-cols-12`}>
+    <section id="security" className="lp-section lp-section-alt">
+      <div className={`${container} grid gap-12 lg:grid-cols-12 lg:items-start`}>
         <div className="lg:col-span-5">
-          <Reveal><Kicker>Security</Kicker></Reveal>
-          <h2 className="lp-display mt-6 text-[clamp(2.2rem,4.6vw,4.2rem)] font-extrabold text-[#0F1A22]">
-            <WordReveal lines={["Safety first,", "on site and", "on screen."]} />
-          </h2>
-          <Reveal delay={0.15}>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-[#56656F]">
-              The same discipline Mahathi applies to fire protection and hazardous storage goes into who can see what in Trapple.
-            </p>
-          </Reveal>
+          <SectionHeader kicker="Security" title="Private by design." intro="Company travel holds personal details, tickets and money. Trapple keeps each of them to the people who should see it." />
         </div>
-        <div className="grid gap-px overflow-hidden rounded-[16px] border border-[#E2E5E0] bg-[#E2E5E0] sm:grid-cols-2 lg:col-span-7">
+        <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
           {SECURITY.map((s, i) => (
-            <Reveal key={s.title} delay={i * 0.08} className="bg-white">
-              <div className="group h-full p-7 transition-colors duration-300 hover:bg-[#F7F8F6]">
-                <s.icon className="h-6 w-6 text-[#1BA39C] transition-transform duration-500 group-hover:-translate-y-1" />
-                <h3 className="mt-5 text-xl font-bold text-[#0F1A22]">{s.title}</h3>
-                <p className="mt-2 leading-relaxed text-[#56656F]">{s.text}</p>
+            <Reveal key={s.title} delay={(i % 2) * 0.06}>
+              <div className="lp-card h-full">
+                <s.icon className="lp-security-icon h-5 w-5" aria-hidden="true" />
+                <h3 className="lp-h3 mt-4">{s.title}</h3>
+                <p className="lp-body mt-2">{s.text}</p>
               </div>
             </Reveal>
           ))}
@@ -516,55 +299,20 @@ function Security() {
   );
 }
 
-function Stats() {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const inView = useInView(ref, { once: true, amount: 0.5 });
-  const reduce = useReducedMotion();
-  const items = [
-    { icon: UsersRound, k: "Portals", v: "3", note: "Employee, Travel Desk, Director" },
-    { icon: BarChart3, k: "Intelligence views", v: "4", note: "Project, travel, employee, finance" },
-    { icon: FileSpreadsheet, k: "Upload formats", v: "XLSX · CSV · PDF", note: "Checked before saving" },
-  ];
-  return (
-    <div ref={ref} className="border-y border-[#E2E5E0] bg-[#F7F8F6]">
-      <div className={`${container} grid divide-y divide-[#E2E5E0] md:grid-cols-3 md:divide-x md:divide-y-0`}>
-        {items.map((it, i) => (
-          <motion.div
-            key={it.k}
-            className="flex items-center gap-5 py-8 md:px-8"
-            initial={{ opacity: 0, y: reduce ? 0 : 16 }}
-            animate={inView ? { opacity: 1, y: 0 } : undefined}
-            transition={{ duration: 0.7, ease, delay: i * 0.1 }}
-          >
-            <it.icon className="h-6 w-6 shrink-0 text-[#E8961C]" />
-            <div>
-              <div className="lp-mono text-[11px] uppercase tracking-[0.16em] text-[#8796A0]">{it.k}</div>
-              <div className="lp-display text-2xl font-extrabold text-[#0F1A22]">{it.v}</div>
-              <div className="text-sm text-[#56656F]">{it.note}</div>
-            </div>
-          </motion.div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function CallToAction({ onSignIn }: { onSignIn: () => void }) {
   return (
-    <section className="lp-grid-dark relative overflow-hidden bg-[#0B1319] py-24 text-white md:py-28">
-      <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full opacity-60" viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 70 H1200" stroke="rgba(255,255,255,0.1)" strokeWidth="8" />
-        <path d="M0 70 H1200" stroke="#F2A93B" strokeWidth="2" className="lp-flow" />
-      </svg>
-      <div className={`${container} relative flex flex-col items-start justify-between gap-10 lg:flex-row lg:items-end`}>
-        <div>
-          <Kicker dark>Next site visit</Kicker>
-          <h2 className="lp-display mt-6 text-[clamp(2.2rem,4.6vw,4.2rem)] font-extrabold">
-            <WordReveal lines={["Ready when", "the crew is."]} gradientLast />
-          </h2>
-        </div>
-        <Reveal delay={0.2}>
-          <PrimaryButton onClick={onSignIn}>Sign in to Trapple</PrimaryButton>
+    <section className="lp-section">
+      <div className={container}>
+        <Reveal>
+          <div className="lp-cta">
+            <div>
+              <p className="lp-kicker lp-kicker-on-dark">Next site visit</p>
+              <h2 className="lp-h2 mt-3">Ready when the crew is.</h2>
+            </div>
+            <button type="button" onClick={onSignIn} className="lp-btn-light">
+              Sign in to Trapple <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </Reveal>
       </div>
     </section>
@@ -577,9 +325,7 @@ export function LandingPage({ onSignIn }: LandingPageProps) {
       <Navbar onSignIn={onSignIn} />
       <main>
         <Hero onSignIn={onSignIn} />
-        <CapabilityTicker />
         <Platform />
-        <Stats />
         <Workflow />
         <Portals onSignIn={onSignIn} />
         <Security />

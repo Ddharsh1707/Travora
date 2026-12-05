@@ -22,7 +22,7 @@ export function Logo({ compact = false, light }: { compact?: boolean; light?: bo
       </span>
       {!compact && (
         <span className="brand-text">
-          <span className="brand-name">TRAPPLE</span>
+          <span className="brand-name">Trapple</span>
           <span className="brand-sub">Mahathi Infra</span>
         </span>
       )}

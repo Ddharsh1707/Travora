@@ -127,7 +127,7 @@ export default function CeoDashboard({ name, profileId, isCeo = true }: { name: 
       <SiteRequestsNotice isCeo={isCeo} />
       {!dash && !error ? <Loading /> : dash && (
         <>
-          <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid gap-3 grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
             {tiles.map((t) => (
               <Link key={t.label} href={t.href} className="panel p-4 min-w-0 hover:shadow-md transition-shadow block">
                 <span className="card-kicker flex items-center gap-1">{t.icon} {t.label}</span>

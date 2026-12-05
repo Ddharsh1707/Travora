@@ -14,12 +14,15 @@ See `README.md` for what the app does, the workflow and the architecture.
 
 ## 1. The design is frozen
 
+The app was redesigned from the ground up in December 2026 (the "Clarity" design,
+asked for by the owners in PR #114). That design is now the one to keep.
+
 Do **not** change, restyle or "improve" anything that already exists unless the
 person explicitly asks for that specific change. That includes:
 
 - fonts, font sizes, colours, spacing, radii, shadows, animations
 - the CSS variables / theme tokens
-- the nav rail, top bar, page headers, tables, buttons, modals, pills
+- the sidebar, top bar, page headers, tables, buttons, modals, pills
 - wording and labels on existing screens
 - existing components' props and behaviour
 
@@ -32,12 +35,23 @@ CSS is loaded in this order (`client/src/main.tsx`). Later files win:
 
 1. `client/src/index.css`: Tailwind v4 (`@import "tailwindcss"`), the `@theme`
    block (the Tailwind `teal-*` scale is **remapped to brand amber**, and
-   `emerald-*` is the process teal), base classes. It also imports
+   `emerald-*` is the process teal), base layout classes. It also imports
    `theme-polish.css` and `responsive.css`.
-2. `client/src/terminal.css`: the **Mahathi Energy theme**. It holds the real
-   tokens and the `.dark` overrides. This is the source of truth for colours and fonts.
-3. `client/src/nav-rail.css`: the slim icon sidebar and fly-outs, plus some newer
-   pieces (e.g. `.ticket-strip`).
+2. `client/src/terminal.css` and `client/src/nav-rail.css`: older theme layers.
+   They still hold some component layout (and the site footer and legal page
+   blocks), but their look is overridden.
+3. `client/src/design.css`: **the design system and the source of truth** for
+   tokens, type, surfaces, buttons, forms, tables, status labels, dialogs, the
+   sidebar (`.side-nav-*`), the top bar, the footer, the first page (`.lp-*`)
+   and the sign-in page (`.auth-*`), in light and dark mode. Rules there start
+   with `:root body` (or `:root.dark body`) and use `!important` so they beat
+   the older layers.
+
+The look in one line: a soft grey page (`--paper`), white cards with hairline
+borders, one typeface (Inter), large titles, graphite primary buttons
+(`--action`, near-white in dark mode), and Trapple amber only for the logo,
+"you are here" and key highlights. Green, amber and red are only for status;
+teal is for data.
 
 Tokens to use (never hard-code a new hex colour):
 
@@ -46,17 +60,21 @@ Tokens to use (never hard-code a new hex colour):
 | Page / card backgrounds | `var(--paper)`, `var(--surface)`, `var(--surface-soft)`, `var(--surface-muted)`, `var(--surface-hover)` |
 | Text | `var(--ink)`, `var(--ink-soft)`, `var(--ink-muted)` |
 | Borders | `var(--line)`, `var(--line-strong)` |
-| Accent (amber) | `var(--saffron)` / `var(--amber)`, `var(--saffron-soft)`, `var(--amber-ink)` |
-| Data / success teal | `var(--process)`, `var(--process-soft)`, `var(--blue)` (teal in this theme) |
-| Dark panels | `var(--navy)`, `var(--navy-gradient)` |
-| Status colours | `var(--green)`, `var(--red)` |
-| Radius / shadow / motion | `var(--radius*)`, `var(--shadow-sm/md/lg)`, `var(--ease)` |
-| Fonts | `var(--font-sans)` (IBM Plex Sans), `var(--font-heading)` (Archivo), `var(--font-mono)` (IBM Plex Mono) |
+| Primary action | `var(--action)`, `var(--action-hover)`, `var(--action-ink)` (use the `button button-primary` class) |
+| Accent (amber) | `var(--amber)`, `var(--amber-soft)`, `var(--amber-ink)` (amber text on light backgrounds) |
+| Data / teal | `var(--process)`, `var(--process-soft)` |
+| Status | `var(--green)` / `var(--green-soft)`, `var(--red)` / `var(--red-soft)`, amber for "waiting" |
+| Radius / shadow / motion | `var(--radius*)` (`--radius-pill` for buttons), `var(--shadow-sm/md/lg)`, `var(--focus-ring)`, `var(--ease)` |
+| Fonts | `var(--font-sans)` and `var(--font-heading)` (both Inter), `var(--font-mono)` (IBM Plex Mono, codes only) |
 
-All of these tokens already have dark-mode values, so using them makes a new screen
+All of these tokens have dark-mode values, so using them makes a new screen
 work in dark mode automatically. Dark mode is the `.dark` class on `<html>`,
 toggled in-app (`contexts/ThemeContext.tsx`). In Tailwind, use `dark:` utilities,
 which follow that class.
+
+Navigation: `components/NavRail.tsx` draws the sidebar (wide screens, 1024px and
+up) and the same list as a drawer on phones and tablets, from `travelRail()` in
+`pages/travel/routes.tsx`. A new page appears in the menu by adding it there.
 
 ### Building a new screen: reuse what exists
 
@@ -80,9 +98,11 @@ Copy the structure of an existing page in `client/src/pages/travel/` (for exampl
   `opacity-70` …) are fine and widely used.
 
 If a new screen truly needs new CSS, add it in a **new, clearly commented block at
-the end of `client/src/nav-rail.css`**, using only the tokens above and classes
+the end of `client/src/design.css`**, using only the tokens above and classes
 with a feature-specific prefix (e.g. `.trip-planner-…`). Never edit existing
-rules to make a new feature fit.
+rules to make a new feature fit. Note: `index.css` has some unlayered base rules
+(for example `h1` sizes) that beat Tailwind utilities; if a utility seems to do
+nothing, that is why.
 
 ---
 

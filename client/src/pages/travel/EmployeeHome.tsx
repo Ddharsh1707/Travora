@@ -82,10 +82,10 @@ export default function EmployeeHome({ name, profileId }: { name: string; profil
             <section className="panel p-4 min-w-0">
               <div className="flex items-center justify-between"><span className="card-kicker">My latest requests</span><Link href="/travel/requests" className="text-xs underline">All requests</Link></div>
               {requests.length === 0 ? <p className="text-sm opacity-70 mt-3">No requests yet. Use “New travel request” to send your trip details.</p> : (
-                <ul className="mt-2 grid gap-3">
+                <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-3">
                   {requests.slice(0, 4).map((r) => (
-                    <li key={r.id} className="border-t pt-2 grid gap-1" style={{ borderColor: "var(--line)" }}>
-                      <div className="flex items-center gap-2 text-sm">
+                    <li key={r.id} className="border-t pt-2 grid gap-1 min-w-0" style={{ borderColor: "var(--line)" }}>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm min-w-0">
                         <span className="font-semibold truncate">{r.origin} → {r.destination}</span>
                         <span className="text-xs opacity-70">{formatDate(r.departure_date)}</span>
                         <span className="ml-auto"><RequestStatusBadge status={r.status} /></span>

@@ -17,7 +17,7 @@ export function SiteFooter({ className = "" }: { className?: string }) {
     <footer className={`site-footer ${className}`.trim()}>
       <div className="site-footer-inner">
         <div className="site-footer-brand">
-          <Logo light />
+          <Logo light={false} />
           <p className="site-footer-tagline">Employee Travel Desk Management System</p>
           <p className="site-footer-org">
             {LEGAL_DETAILS.companyName} · {LEGAL_DETAILS.city.replace(/, India$/, "")}

@@ -125,7 +125,7 @@ button { border: 0; }
 @keyframes page-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
 .eyebrow { color: var(--saffron); margin: 0 0 8px; }
-h1, h2, h3, p { margin: 0; }
+/* Heading and paragraph margins are reset by Tailwind preflight (a layer), so mt-* utilities on them work. */
 h1 { font-family: var(--font-heading, "Inter", "Plus Jakarta Sans", sans-serif); letter-spacing: -0.025em; font-size: clamp(22px, 2.4vw, 28px); line-height: 1.25; font-weight: 700; }
 .page-description { margin-top: 6px; color: var(--ink-soft); font-size: 13.5px; }
 .preview-chip, .data-note { display: inline-flex; align-items: center; gap: 6px; color: #6b7d76; background: #eaf0eb; border: 1px solid #dce7df; border-radius: 99px; padding: 4px 10px; font-size: 11px; font-weight: 600; }
