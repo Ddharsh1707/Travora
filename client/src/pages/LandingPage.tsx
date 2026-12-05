@@ -1,11 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import { ArrowRight, BarChart3, Bot, CheckCircle2, ClipboardCheck, FileSpreadsheet, FolderKanban, KeyRound, Lock, Menu, Plane, Receipt, ScrollText, ShieldCheck, UsersRound, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
 
 // The 3D intro is loaded on its own so the rest of the page paints first.
-const TerminalScene3D = lazy(() => import("@/components/TerminalScene3D"));
 
 /*
  * Public landing page in the Mahathi energy theme. Mahathi Infra Services
@@ -171,7 +170,7 @@ function PrimaryButton({ children, onClick, className = "" }: { children: ReactN
     <button
       type="button"
       onClick={onClick}
-      className={`lp-btn group inline-flex items-center gap-3 rounded-[10px] bg-[#F2A93B] px-6 py-3.5 text-[14px] font-bold text-[#0F1A22] shadow-[0_14px_30px_-14px_rgba(242,169,59,0.95)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#F4B248] ${className}`}
+      className={`lp-btn group inline-flex h-12 items-center gap-3 rounded-[10px] bg-[#F2A93B] px-6 text-[14px] font-bold text-[#0F1A22] shadow-[0_14px_30px_-14px_rgba(242,169,59,0.95)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#F4B248] ${className}`}
       style={{ fontFamily: "var(--font-heading)" }}
     >
       {children}
@@ -185,7 +184,7 @@ function GhostButton({ children, onClick, dark = true }: { children: ReactNode; 
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-2 rounded-[10px] border px-6 py-3.5 text-[14px] font-semibold transition-all duration-300 hover:-translate-y-0.5 ${
+      className={`inline-flex h-12 items-center gap-2 rounded-[10px] border px-6 text-[14px] font-semibold transition-all duration-300 hover:-translate-y-0.5 ${
         dark ? "border-white/20 text-white hover:border-[#F2A93B] hover:text-[#F2A93B]" : "border-[#CBD1CB] text-[#0F1A22] hover:border-[#0F1A22]"
       }`}
       style={{ fontFamily: "var(--font-heading)" }}
@@ -195,95 +194,10 @@ function GhostButton({ children, onClick, dark = true }: { children: ReactNode; 
   );
 }
 
-/* ------------------------------------------------------------------------- */
-/* Hero schematic (fallback when WebGL is off): tanks, a sphere and pipes.   */
-/* ------------------------------------------------------------------------- */
-
-function Tank({ x, y, w, h, level, delay, label }: { x: number; y: number; w: number; h: number; level: number; delay: number; label: string }) {
-  const reduce = useReducedMotion();
-  const fillH = h * level;
-  return (
-    <g>
-      <motion.rect
-        x={x + 2}
-        width={w - 4}
-        fill="rgba(242,169,59,0.16)"
-        initial={{ y: y + h, height: 0 }}
-        animate={{ y: y + h - fillH, height: fillH }}
-        transition={{ duration: reduce ? 0 : 2.2, delay: reduce ? 0 : delay, ease }}
-      />
-      <motion.line
-        x1={x + 2}
-        x2={x + w - 2}
-        stroke="#F2A93B"
-        strokeWidth="1.5"
-        initial={{ y1: y + h, y2: y + h }}
-        animate={{ y1: y + h - fillH, y2: y + h - fillH }}
-        transition={{ duration: reduce ? 0 : 2.2, delay: reduce ? 0 : delay, ease }}
-      />
-      <rect x={x} y={y} width={w} height={h} rx="3" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5" />
-      <path d={`M${x} ${y} Q${x + w / 2} ${y - 16} ${x + w} ${y}`} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5" />
-      {[0.25, 0.5, 0.75].map((t) => (
-        <line key={t} x1={x + w} x2={x + w + 6} y1={y + h * t} y2={y + h * t} stroke="rgba(255,255,255,0.25)" strokeWidth="1" />
-      ))}
-      <text x={x + w / 2} y={y + h + 20} textAnchor="middle" className="lp-mono" fontSize="10" fill="rgba(255,255,255,0.5)" letterSpacing="1.5">{label}</text>
-    </g>
-  );
-}
-
-function HeroSchematic() {
-  const reduce = useReducedMotion();
-  const draw = (d: number) => ({ initial: { pathLength: 0, opacity: 0 }, animate: { pathLength: 1, opacity: 1 }, transition: { duration: reduce ? 0 : 1.8, delay: reduce ? 0 : d, ease: "easeInOut" as const } });
-  const pipes = ["M40 400 H600", "M130 330 V300 H250 V330", "M310 330 V300 H420", "M470 300 V250", "M560 400 V330"];
-  return (
-    <svg viewBox="0 0 640 460" className="h-auto w-full" role="img" aria-label="Drawing of a fuel terminal with storage tanks, a sphere and pipelines">
-      {/* ground and pipes */}
-      <line x1="20" x2="620" y1="430" y2="430" stroke="rgba(255,255,255,0.12)" strokeDasharray="2 6" />
-      {pipes.map((d, i) => (
-        <g key={d}>
-          <motion.path d={d} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="6" strokeLinecap="round" {...draw(0.2 + i * 0.15)} />
-          <path d={d} fill="none" stroke="#F2A93B" strokeWidth="2" strokeLinecap="round" className="lp-flow" opacity="0.85" />
-        </g>
-      ))}
-
-      {/* tanks */}
-      <Tank x={80} y={250} w={100} h={80} level={0.62} delay={0.8} label="TK-101" />
-      <Tank x={200} y={262} w={100} h={68} level={0.4} delay={1.0} label="TK-102" />
-      <Tank x={320} y={270} w={80} h={60} level={0.78} delay={1.2} label="TK-103" />
-
-      {/* LPG sphere */}
-      <g>
-        <motion.circle cx="510" cy="290" r="44" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5" {...draw(0.9)} />
-        <ellipse cx="510" cy="290" rx="44" ry="12" fill="none" stroke="rgba(255,255,255,0.15)" />
-        <path d="M478 320 L466 400 M542 320 L554 400 M494 330 L490 400 M526 330 L530 400" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" />
-        <text x="510" y="294" textAnchor="middle" className="lp-mono" fontSize="10" fill="rgba(255,255,255,0.55)" letterSpacing="1.5">LPG-S1</text>
-      </g>
-
-      {/* valves */}
-      {[[250, 300], [420, 300], [560, 365]].map(([cx, cy]) => (
-        <g key={`${cx}-${cy}`} transform={`translate(${cx} ${cy})`}>
-          <path d="M-7 -6 L7 6 M-7 6 L7 -6" stroke="#5CCFC6" strokeWidth="2" />
-          <rect x="-8" y="-7" width="16" height="14" fill="none" stroke="rgba(92,207,198,0.4)" />
-        </g>
-      ))}
-
-      {/* drawing title block */}
-      <g transform="translate(424 20)">
-        <rect width="200" height="56" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.15)" />
-        <line x1="0" x2="200" y1="24" y2="24" stroke="rgba(255,255,255,0.12)" />
-        <text x="10" y="16" className="lp-mono" fontSize="9" fill="rgba(255,255,255,0.5)" letterSpacing="1.5">DWG · TRAPPLE / FIELD MOBILITY</text>
-        <text x="10" y="44" className="lp-mono" fontSize="11" fill="#F2A93B" letterSpacing="1.5">REV 2026 · MAHATHI INFRA</text>
-      </g>
-    </svg>
-  );
-}
-
-/** Small card on the hero that walks through a request's states. */
 function Navbar({ onSignIn }: { onSignIn: () => void }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState("");
-  const reduce = useReducedMotion();
 
   useEffect(() => {
     const onScroll = () => {
@@ -319,9 +233,6 @@ function Navbar({ onSignIn }: { onSignIn: () => void }) {
   return (
     <>
       <motion.header
-        initial={{ y: reduce ? 0 : -80, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.8, ease, delay: 0.1 }}
         className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled ? "border-b border-white/10 bg-[#0B1319]/85 backdrop-blur-xl" : "bg-transparent"}`}
       >
         <div className={`${container} flex h-[72px] items-center justify-between`}>
@@ -334,7 +245,7 @@ function Navbar({ onSignIn }: { onSignIn: () => void }) {
                 key={n.id}
                 type="button"
                 onClick={() => go(n.id)}
-                className={`relative rounded-lg px-4 py-2 text-[13px] font-medium transition-colors ${active === n.id ? "text-white" : "text-white/60 hover:text-white"}`}
+                className={`relative rounded-lg px-4 py-2 text-[14px] font-medium transition-colors ${active === n.id ? "text-white" : "text-white/60 hover:text-white"}`}
               >
                 {active === n.id && <motion.span layoutId="lp-nav" className="absolute inset-0 -z-10 rounded-lg bg-white/[0.07]" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}
                 {n.label}
@@ -342,7 +253,7 @@ function Navbar({ onSignIn }: { onSignIn: () => void }) {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            <PrimaryButton onClick={onSignIn} className="!px-4 !py-2.5 !text-[13px]">Sign in</PrimaryButton>
+            <PrimaryButton onClick={onSignIn} className="!h-11 !px-5">Sign in</PrimaryButton>
             <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-white/15 text-white md:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </button>
@@ -396,97 +307,55 @@ function Navbar({ onSignIn }: { onSignIn: () => void }) {
 /* ------------------------------------------------------------------------- */
 
 function Hero({ onSignIn }: { onSignIn: () => void }) {
-  const ref = useRef<HTMLElement | null>(null);
-  const reduce = useReducedMotion();
-  const [flat, setFlat] = useState(false);
-  const onFail = useCallback(() => setFlat(true), []);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const sceneOpacity = useTransform(scrollYProgress, [0, 0.9], [1, reduce ? 1 : 0.15]);
-  const textY = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -60]);
-
+  // The first screen is still: no 3D scene, no drawing, no load-in effects. Animation starts below the fold.
   return (
-    <section id="top" ref={ref} className="relative flex min-h-[100svh] items-center overflow-hidden bg-[#070C10] pb-16 pt-28 text-white lg:pb-0 lg:pt-24">
-      {/* live 3D wallpaper fills the whole hero behind the headline */}
-      <motion.div
-        className="absolute inset-0"
-        style={{ opacity: sceneOpacity }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 1.4, ease }}
-      >
-        {flat ? (
-          <div className="lp-grid-dark flex h-full items-center justify-end px-5 opacity-60 lg:pr-[6%]">
-            <div className="w-full max-w-[760px] lg:max-w-[52%]">
-              <HeroSchematic />
-            </div>
-          </div>
-        ) : (
-          <Suspense fallback={null}>
-            <TerminalScene3D className="absolute inset-0" onFail={onFail} reduceMotion={!!reduce} />
-          </Suspense>
-        )}
+    <section id="top" className="relative flex min-h-[100svh] items-center overflow-hidden bg-[#070C10] pb-16 pt-28 text-white lg:pb-0 lg:pt-24">
+      <div className="lp-grid-dark absolute inset-0 opacity-60" aria-hidden="true">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(900px_600px_at_72%_45%,rgba(242,169,59,0.10),transparent_60%)]" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0B1319] to-transparent" />
-        <div className="pointer-events-none absolute inset-0 bg-[#070C10]/55 lg:hidden" />
-        <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[58%] bg-gradient-to-r from-[#070C10]/95 via-[#070C10]/60 to-transparent lg:block" />
-      </motion.div>
+      </div>
 
-      <motion.div className={`${container} relative z-10 lg:pb-24`} style={{ y: textY }}>
-        <div className="max-w-[40rem] lg:pointer-events-none [&_button]:pointer-events-auto">
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease, delay: 0.2 }}>
-            <Kicker dark>Mahathi Infra Services · Travel desk</Kicker>
-          </motion.div>
+      <div className={`${container} relative z-10 lg:pb-24`}>
+        <div className="max-w-[40rem]">
+          <Kicker dark>Mahathi Infra Services · Travel desk</Kicker>
           <h1 className="lp-display mt-7 text-[clamp(2.4rem,4.6vw,4.6rem)] font-extrabold">
-            <WordReveal lines={["Site teams move.", "Projects keep", "flowing."]} gradientLast onLoad delay={0.3} />
+            <span className="block">Site teams move.</span>
+            <span className="block">Projects keep</span>
+            <span className="block lp-gradient-text">flowing.</span>
           </h1>
-          <motion.p
-            className="mt-7 max-w-xl text-base leading-relaxed text-white/70 md:text-lg"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, ease, delay: 0.9 }}
-          >
+          <p className="mt-7 max-w-xl text-base leading-relaxed text-white/70 md:text-lg">
             Trapple is the travel desk for the engineers, site crews and managers who build Mahathi's terminals, tank farms and
             pipelines. Request a trip, get one clear decision from the Director and Travel Desk, book it, and see every rupee by project.
-          </motion.p>
-          <motion.div className="mt-9 flex flex-wrap gap-3" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease, delay: 1.05 }}>
+          </p>
+          <div className="mt-9 flex flex-wrap gap-3">
             <PrimaryButton onClick={onSignIn}>Sign in to Trapple</PrimaryButton>
             <GhostButton onClick={() => scrollToId("workflow")}>See how it works</GhostButton>
-          </motion.div>
-          <motion.dl
-            className="mt-12 grid max-w-xl grid-cols-3 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 1, delay: 1.25 }}
-          >
+          </div>
+          <dl className="mt-12 grid max-w-xl grid-cols-3 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10">
             {[
               ["Since", "2010"],
               ["Head office", "Hyderabad"],
               ["Group presence", "IN · GA · LR"],
             ].map(([k, v]) => (
-              <div key={k} className="bg-[#0B1319]/90 px-4 py-4">
-                <dt className="lp-mono text-[10px] uppercase tracking-[0.16em] text-white/45">{k}</dt>
+              <div key={k} className="bg-[#0B1319] px-4 py-4">
+                <dt className="lp-mono text-[11px] uppercase tracking-[0.16em] text-white/55">{k}</dt>
                 <dd className="lp-display mt-1.5 text-[15px] font-bold text-white sm:text-lg">{v}</dd>
               </div>
             ))}
-          </motion.dl>
+          </dl>
         </div>
-      </motion.div>
+      </div>
 
-      {/* scroll cue */}
-      <motion.button
+      {/* scroll cue (still) */}
+      <button
         type="button"
         onClick={() => scrollToId("platform")}
-        className="lp-mono absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-white/45 hover:text-white lg:flex"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 2.8, duration: 0.8 }}
+        className="lp-mono absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-white/55 hover:text-white lg:flex"
         aria-label="Scroll to the platform section"
       >
         Scroll
-        <span className="relative h-10 w-px overflow-hidden bg-white/15">
-          <span className="lp-scrollcue absolute inset-x-0 top-0 h-1/2 bg-[#F2A93B]" />
-        </span>
-      </motion.button>
+        <span className="h-10 w-px bg-[#F2A93B]/60" />
+      </button>
     </section>
   );
 }
@@ -585,12 +454,12 @@ function Portals({ onSignIn }: { onSignIn: () => void }) {
           {PORTALS.map((p, i) => (
             <Reveal key={p.tag} delay={i * 0.1}>
               <article
-                className={`lp-card relative flex h-full flex-col overflow-hidden rounded-[16px] border p-8 ${
+                className={`lp-card relative flex h-full flex-col overflow-hidden rounded-[14px] border p-7 ${
                   p.featured ? "border-[#0F1A22] bg-[#0F1A22] text-white" : "border-[#E2E5E0] bg-white text-[#0F1A22]"
                 }`}
               >
-                <span className={`lp-mono w-fit rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.16em] ${p.featured ? "bg-[#F2A93B] text-[#0F1A22]" : "bg-[#0F1A22]/[0.06] text-[#56656F]"}`}>{p.tag}</span>
-                <h3 className="mt-6 text-3xl font-extrabold">{p.title}</h3>
+                <span className={`lp-mono w-fit rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.16em] ${p.featured ? "bg-[#F2A93B] text-[#0F1A22]" : "bg-[#0F1A22]/[0.06] text-[#56656F]"}`}>{p.tag}</span>
+                <h3 className="mt-6 text-2xl font-extrabold">{p.title}</h3>
                 <ul className="mt-7 flex-1 space-y-3.5">
                   {p.points.map((pt) => (
                     <li key={pt} className={`flex items-start gap-3 ${p.featured ? "text-white/75" : "text-[#56656F]"}`}>
@@ -637,7 +506,7 @@ function Security() {
             <Reveal key={s.title} delay={i * 0.08} className="bg-white">
               <div className="group h-full p-7 transition-colors duration-300 hover:bg-[#F7F8F6]">
                 <s.icon className="h-6 w-6 text-[#1BA39C] transition-transform duration-500 group-hover:-translate-y-1" />
-                <h3 className="mt-5 text-lg font-bold text-[#0F1A22]">{s.title}</h3>
+                <h3 className="mt-5 text-xl font-bold text-[#0F1A22]">{s.title}</h3>
                 <p className="mt-2 leading-relaxed text-[#56656F]">{s.text}</p>
               </div>
             </Reveal>
@@ -670,7 +539,7 @@ function Stats() {
           >
             <it.icon className="h-6 w-6 shrink-0 text-[#E8961C]" />
             <div>
-              <div className="lp-mono text-[10px] uppercase tracking-[0.16em] text-[#8796A0]">{it.k}</div>
+              <div className="lp-mono text-[11px] uppercase tracking-[0.16em] text-[#8796A0]">{it.k}</div>
               <div className="lp-display text-2xl font-extrabold text-[#0F1A22]">{it.v}</div>
               <div className="text-sm text-[#56656F]">{it.note}</div>
             </div>
@@ -691,7 +560,7 @@ function CallToAction({ onSignIn }: { onSignIn: () => void }) {
       <div className={`${container} relative flex flex-col items-start justify-between gap-10 lg:flex-row lg:items-end`}>
         <div>
           <Kicker dark>Next site visit</Kicker>
-          <h2 className="lp-display mt-6 text-[clamp(2.4rem,5.4vw,5rem)] font-extrabold">
+          <h2 className="lp-display mt-6 text-[clamp(2.2rem,4.6vw,4.2rem)] font-extrabold">
             <WordReveal lines={["Ready when", "the crew is."]} gradientLast />
           </h2>
         </div>
