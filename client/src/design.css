@@ -732,3 +732,133 @@
 .lp-h3 + .lp-body, .lp-h3 + ul { margin-top: 10px !important; }
 .lp-cta .lp-kicker + .lp-h2 { color: #FFFFFF; }
 @media (min-width: 768px) { .lp-nav .lp-icon-button { display: none; } }
+
+/* --------------------------------------------------------------------------
+   19. Portal colour identities (work in progress)
+   -------------------------------------------------------------------------- */
+/* Each signed-in portal has its own colour, set on <html data-portal="…">
+   by the app shell (App.tsx, portalFor). Every portal colour passes WCAG AA
+   for white text on the colour and for the colour as text on white
+   (light mode), and for dark text on the colour (dark mode).
+     employee  Ocean blue    #2557D6  (white text 5.7:1)
+     site      Field green   #1B7A4E  (white text 5.4:1)
+     desk      Violet        #6B3FD4  (white text 6.3:1)
+     director  Trapple bronze #A35A00 (white text 5.1:1), amber highlights
+   The portal colour is used for: primary buttons, the sidebar's "you are
+   here", the portal badge, small labels, links on hover, focus rings, the
+   approval tracker and checkboxes. Status labels keep their shared meaning
+   colours (green approved, amber waiting, red rejected, teal booked) so they
+   read the same in every portal. */
+:root {
+  --portal: #14171C;
+  --portal-hover: #2B3038;
+  --portal-ink: #14171C;
+  --portal-soft: rgba(20, 23, 28, 0.06);
+  --portal-on: #FFFFFF;
+}
+:root[data-portal="employee"] { --portal: #2557D6; --portal-hover: #1D47B5; --portal-ink: #1E4BBF; --portal-soft: rgba(37, 87, 214, 0.1); --portal-on: #FFFFFF; }
+:root[data-portal="site"] { --portal: #1B7A4E; --portal-hover: #146240; --portal-ink: #166B44; --portal-soft: rgba(27, 122, 78, 0.1); --portal-on: #FFFFFF; }
+:root[data-portal="desk"] { --portal: #6B3FD4; --portal-hover: #5A31B8; --portal-ink: #5B34BF; --portal-soft: rgba(107, 63, 212, 0.1); --portal-on: #FFFFFF; }
+:root[data-portal="director"] { --portal: #A35A00; --portal-hover: #8A4B00; --portal-ink: #8A5300; --portal-soft: rgba(242, 169, 59, 0.16); --portal-on: #FFFFFF; }
+:root.dark[data-portal="employee"] { --portal: #82A4FF; --portal-hover: #A3BCFF; --portal-ink: #9DB7FF; --portal-soft: rgba(130, 164, 255, 0.14); --portal-on: #0C0E11; }
+:root.dark[data-portal="site"] { --portal: #5CCB92; --portal-hover: #7FD8A9; --portal-ink: #74D4A3; --portal-soft: rgba(92, 203, 146, 0.14); --portal-on: #0C0E11; }
+:root.dark[data-portal="desk"] { --portal: #AE91FF; --portal-hover: #C4AEFF; --portal-ink: #BDA6FF; --portal-soft: rgba(174, 145, 255, 0.15); --portal-on: #0C0E11; }
+:root.dark[data-portal="director"] { --portal: #F2A93B; --portal-hover: #F6BC55; --portal-ink: #F6BC55; --portal-soft: rgba(242, 169, 59, 0.16); --portal-on: #0C0E11; }
+:root[data-portal] { --action: var(--portal); --action-hover: var(--portal-hover); --action-ink: var(--portal-on); --focus-ring: 0 0 0 3px color-mix(in srgb, var(--portal) 32%, transparent); }
+
+/* Sidebar: portal badge and "you are here" */
+.side-nav-portal { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 7px 12px; border-radius: var(--radius-pill); background: var(--portal-soft); color: var(--portal-ink); font-size: 12.5px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-nav-portal-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--portal); }
+:root[data-portal] .side-nav-link.active { background: var(--portal-soft); color: var(--portal-ink); }
+:root[data-portal] .side-nav-link.active::before { background: var(--portal); }
+:root[data-portal] .side-nav-link.active .side-nav-icon { color: var(--portal-ink); }
+:root[data-portal] .side-nav-avatar, :root[data-portal] body .avatar { background: var(--portal-soft) !important; color: var(--portal-ink) !important; }
+:root[data-portal] body .role-pill { color: var(--portal-ink) !important; font-weight: 600 !important; }
+:root[data-portal] body .route-progress { background: var(--portal) !important; }
+
+/* Labels, links, small accents */
+:root[data-portal] body .eyebrow { color: var(--portal-ink) !important; }
+:root[data-portal] body .card-kicker svg, :root[data-portal] body .stat-icon { color: var(--portal-ink) !important; }
+:root[data-portal] body .stat-icon { background: var(--portal-soft) !important; }
+:root[data-portal] body :is(.text-link, .panel-footer-link):hover { color: var(--portal-ink) !important; }
+:root[data-portal] body :is(.field input, .field select, .field textarea, .search-field, .bi-filter select, .bi-filter input, td input, td select, td textarea):is(:focus, :focus-within) { border-color: var(--portal) !important; }
+:root[data-portal] body :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--portal); }
+:root[data-portal] body :focus-visible { outline-color: var(--portal) !important; }
+:root[data-portal] body .empty-state .empty-icon { background: var(--portal-soft) !important; color: var(--portal-ink) !important; }
+
+/* --------------------------------------------------------------------------
+   20. Approval tracker (pages/travel/ApprovalTracker.tsx)
+   -------------------------------------------------------------------------- */
+.approval-tracker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.approval-step { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink-muted); font-size: 12.5px; font-weight: 500; }
+.approval-step + .approval-step::before { content: ""; width: 20px; height: 2px; margin: 0 8px; border-radius: 2px; background: var(--line-strong); flex: 0 0 auto; }
+.approval-step.is-done + .approval-step::before { background: var(--portal); }
+.approval-step-dot { display: grid; place-items: center; width: 20px; height: 20px; flex: 0 0 20px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink-muted); }
+.approval-step-label { white-space: nowrap; }
+.approval-step.is-done { color: var(--ink); }
+.approval-step.is-done .approval-step-dot { background: var(--portal); border-color: var(--portal); color: var(--portal-on); }
+.approval-step.is-current { color: var(--amber-ink); font-weight: 600; }
+.approval-step.is-current .approval-step-dot { border-color: var(--amber); background: var(--amber-soft); color: var(--amber-ink); }
+.approval-step.is-rejected { color: var(--red); font-weight: 600; }
+.approval-step.is-rejected .approval-step-dot { border-color: var(--red); background: var(--red); color: #FFFFFF; }
+.approval-step.is-skipped { color: var(--ink-muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.approval-step.is-skipped .approval-step-dot { border-style: dashed; }
+@media (max-width: 420px) { .approval-step + .approval-step::before { width: 10px; margin: 0 5px; } .approval-step { font-size: 12px; } }
+
+/* --------------------------------------------------------------------------
+   21. Go to a page (components/QuickSearch.tsx)
+   -------------------------------------------------------------------------- */
+.quick-search-trigger { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-muted); font-size: 13px; transition: border-color 0.16s var(--ease), color 0.16s var(--ease); }
+.quick-search-trigger:hover { border-color: var(--line-strong); color: var(--ink); }
+.quick-search-kbd { padding: 2px 7px; border-radius: 6px; background: var(--surface-muted); color: var(--ink-soft); font-family: var(--font-sans); font-size: 11px; font-weight: 600; }
+@media (max-width: 900px) { .quick-search-trigger { width: 36px; padding: 0; justify-content: center; border: 0; background: transparent; } .quick-search-trigger-text, .quick-search-kbd { display: none; } }
+:root body .quick-search-overlay { display: flex !important; align-items: flex-start !important; justify-content: center !important; padding: min(14vh, 120px) 16px 16px !important; position: fixed; inset: 0; z-index: 1200; }
+.quick-search { width: min(560px, 100%); max-height: min(70vh, 560px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-lg); animation: clarity-pop 0.2s var(--ease) both; }
+.quick-search-input { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); color: var(--ink-muted); }
+.quick-search-input input { flex: 1; min-width: 0; height: 36px; border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; color: var(--ink); font-size: 16px; }
+:root body .quick-search-input .dialog-close { position: static !important; inset: auto !important; flex: none; width: 32px; height: 32px; display: grid; place-items: center; }
+:root body .quick-search-input input, :root body .quick-search-input input:focus, :root body .quick-search-input input:focus-visible { border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; }
+.quick-search-list { overflow-y: auto; padding: 8px; margin: 0; list-style: none; }
+.quick-search-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--ink-soft); cursor: pointer; }
+.quick-search-item.active { background: var(--portal-soft); color: var(--portal-ink); }
+.quick-search-item-text { display: grid; min-width: 0; flex: 1; gap: 1px; }
+.quick-search-item-text strong { color: var(--ink); font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-search-item-text span { font-size: 12px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-search-empty { padding: 28px 18px; color: var(--ink-muted); font-size: 14px; text-align: center; overflow-wrap: anywhere; }
+.quick-search-foot { padding: 10px 18px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 12px; }
+
+/* --------------------------------------------------------------------------
+   22. Content fit: nothing spills out of its box at any screen size
+   -------------------------------------------------------------------------- */
+/* Long names, places, purposes and comments wrap inside cards and dialogs. */
+:root body :is(.panel, .stat-card, .table-panel, .confirm-dialog, .booking-dialog, .request-details-modal, .admin-request-dialog, .page-heading, .empty-state, .notification-panel) { min-width: 0; overflow-wrap: break-word; }
+:root body :is(.panel, .table-panel) :is(p, li, dd, span, strong, h2, h3) { overflow-wrap: break-word; }
+:root body .page-heading > div:first-child { min-width: 0; max-width: 100%; }
+:root body .page-heading h1 { overflow-wrap: anywhere; }
+:root body .heading-actions { max-width: 100%; }
+/* Buttons may wrap their label instead of pushing out of the screen. */
+:root body .button { max-width: 100%; white-space: normal !important; text-align: center; line-height: 1.2 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
+:root body .button-small { padding-top: 5px !important; padding-bottom: 5px !important; }
+:root body select.button { white-space: nowrap !important; text-overflow: ellipsis; }
+/* Grid and flex children may shrink below their content width. */
+:root body .grid > * { min-width: 0; }
+/* Wide tables scroll inside their card, never the whole page. */
+:root body :is(.responsive-table, .bi-scroll) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+:root body .responsive-table td .table-subline, :root body .bi-table td .table-subline { white-space: normal; }
+/* Status labels never squeeze into unreadable slivers. */
+:root body :is(.approval-pill, .status-badge) { flex-shrink: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* Validation messages and toasts wrap. */
+:root body .form-error-message, :root body [data-sonner-toast] { overflow-wrap: anywhere; }
+/* Phones: stat tiles keep their labels on two lines at most. */
+@media (max-width: 570px) {
+  :root body .card-kicker { letter-spacing: 0.02em !important; font-size: 11.5px !important; }
+  :root body .stat-card .stat-value, :root body .panel .text-2xl { font-size: 22px !important; }
+  :root body .topbar-actions { gap: 2px !important; }
+}
+/* Phones: the short line under a stat number wraps to two lines instead of "Pending …". */
+@media (max-width: 640px) {
+  :root body .stat-tile-note { white-space: normal !important; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+}
+/* Search boxes built as a flex label (icon + input) stay on one line. */
+:root body label.field.flex { display: flex !important; flex-direction: row !important; align-items: center !important; }
+:root body label.field.flex > input { flex: 1 1 auto; min-width: 0; }

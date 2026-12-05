@@ -8,8 +8,9 @@ import { Link, useLocation } from "wouter";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { isSupabaseEnabled } from "./lib/supabase";
-import { TravelPage, isTravelPathAllowed, travelHomeFor, travelNavCategories, travelPageMeta, travelRail } from "./pages/travel/routes";
+import { TravelPage, isTravelPathAllowed, travelHomeFor, travelNavCategories, travelPageMeta, travelRail, type RailSection } from "./pages/travel/routes";
 import { NavRail } from "./components/NavRail";
+import { QuickSearch } from "./components/QuickSearch";
 import { SupabaseNotificationBell } from "./components/SupabaseNotificationBell";
 import { onSupabaseSignedOut, supabaseRestoreSession, supabaseSignOut } from "./lib/supabaseAuth";
 import { AUTH_EXPIRED_EVENT, clearAuth, getStoredUser, getToken, isValidAuthUser, travelRequestsApi, dashboardApi, employeesApi, bookingsApi, bulkBookingsApi, notificationsApi, healthApi, REGISTERED_EMPLOYEES, spendReportsApi, type ExecutiveSpendOverview, type AuthUser, type Role, type BulkBookingRecord, type BulkBookingPassenger, type EmployeeRecord } from "./lib/api";
@@ -438,7 +439,7 @@ function SidebarPipes() {
   );
 }
 
-function Topbar({ onMenu, meta, user }: { onMenu: () => void; meta: { title: string }; user: AuthUser }) {
+function Topbar({ onMenu, meta, user, sections }: { onMenu: () => void; meta: { title: string }; user: AuthUser; sections?: RailSection[] }) {
   const { theme, toggleTheme } = useTheme();
   const initials = ((user as { fullName?: string }).fullName || user.username || "Trapple").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
@@ -455,6 +456,7 @@ function Topbar({ onMenu, meta, user }: { onMenu: () => void; meta: { title: str
         </div>
       </div>
       <div className="topbar-actions">
+        {sections && sections.length > 0 && <QuickSearch sections={sections} />}
         <button
           className="icon-button theme-toggle"
           title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
@@ -499,6 +501,13 @@ function NotificationBell() {
   return <div className="notification-wrap"><button type="button" className="icon-button notification-button" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open} onClick={() => setOpen((value) => !value)}><Bell size={18} />{unread > 0 && <span className="notification-count">{unread > 9 ? "9+" : unread}</span>}</button>{open && <><button type="button" className="notification-dismiss" aria-label="Close notifications" onClick={() => setOpen(false)} /><section className="notification-panel" aria-label="Notifications"><div className="notification-panel-header"><div><span className="card-kicker">TRAPPLE INBOX</span><h2>Notifications</h2></div>{unread > 0 && <button type="button" className="text-link" disabled={actionId === "all"} onPointerDown={(event) => event.stopPropagation()} onClick={markAllRead}>{actionId === "all" ? "Updating…" : "Mark all as read"}</button>}</div>{loading ? <div className="notification-state"><Clock3 size={18} /> Loading notifications…</div> : error ? <div className="notification-state notification-error"><XCircle size={18} />{error}</div> : items.length ? <div className="notification-list">{items.map((item) => <div className={`notification-item ${item.read ? "read" : "unread"}`} key={String(item.id)}><span className={`notification-type notification-type-${String(item.type || "").toLowerCase()}`}><Bell size={14} /></span><span className="notification-copy"><strong>{item.title}</strong><span>{item.message}</span><small>{formatNotificationTime(item.createdAt)}</small></span>{!item.read && <button type="button" className="notification-mark-read" disabled={actionId === String(item.id)} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => markRead(item.id, event)}>{actionId === String(item.id) ? "Updating…" : "Mark as read"}</button>}{!item.read && <span className="notification-unread-dot" />}</div>)}</div> : <div className="notification-state"><Bell size={20} /><strong>You’re all caught up</strong><span>Important travel activity will appear here.</span></div>}</section></>}</div>;
 }
 
+/** Each portal has its own colour identity (design.css, section 19). */
+function portalFor(role: Role, isSiteManager: boolean): "employee" | "site" | "desk" | "director" {
+  if (role === "EMPLOYEE") return isSiteManager ? "site" : "employee";
+  if (role === "COMPANY_ADMIN") return "desk";
+  return "director";
+}
+
 function AppShell({ children, role, user, onLogout }: { children: ReactNode; role: Role; user: AuthUser; onLogout: () => void }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -526,10 +535,17 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
   // Supabase portals use the slim icon rail with fly-out menus.
   const rail = useMemo(() => (isSupabaseEnabled ? travelRail(role, !!(user as { isSiteManager?: boolean }).isSiteManager) : []), [role, user]);
   const useRail = rail.length > 0;
+  // The portal colour also has to reach pop-ups, which render outside the shell.
+  const portal = portalFor(role, !!(user as { isSiteManager?: boolean }).isSiteManager);
+  useEffect(() => {
+    if (!useRail) return;
+    document.documentElement.dataset.portal = portal;
+    return () => { delete document.documentElement.dataset.portal; };
+  }, [portal, useRail]);
   const railProps = { sections: rail, path, userName: (user as { fullName?: string }).fullName || user.username, userCode: user.employeeId || "", roleLabel: (user as { isSiteManager?: boolean }).isSiteManager ? "Site manager" : roleLabels[role], onLogout };
   if (useRail) {
     return (
-      <div className="app-shell rail-shell">
+      <div className="app-shell rail-shell" data-portal={portal}>
         <div className={`sidebar-overlay ${mobileOpen ? "visible" : ""}`} onClick={() => setMobileOpen(false)} />
         <div className={`sidebar-drawer rail-drawer ${mobileOpen ? "open" : ""}`}>
           <NavRail {...railProps} variant="drawer" logo={<Logo light={false} />} onClose={() => setMobileOpen(false)} />
@@ -537,7 +553,7 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
         <div className="desktop-sidebar rail-slot">
           <NavRail {...railProps} variant="rail" logo={<Logo light={false} />} />
         </div>
-        <ShellMain location={location} meta={meta} user={user} onMenu={() => setMobileOpen(true)} collapsed={false}>{children}</ShellMain>
+        <ShellMain location={location} meta={meta} user={user} onMenu={() => setMobileOpen(true)} collapsed={false} sections={rail}>{children}</ShellMain>
         <Suspense fallback={null}><TrappleAIFloatingChat user={user} role={role} currentPath={path} /></Suspense>
       </div>
     );
@@ -569,11 +585,11 @@ function AppShell({ children, role, user, onLogout }: { children: ReactNode; rol
 }
 
 /** Top bar, route progress line and the animated page area. */
-function ShellMain({ children, location, meta, user, onMenu, collapsed }: { children: ReactNode; location: string; meta: { eyebrow: string; title: string; description?: string }; user: AuthUser; onMenu: () => void; collapsed: boolean }) {
+function ShellMain({ children, location, meta, user, onMenu, collapsed, sections }: { children: ReactNode; location: string; meta: { eyebrow: string; title: string; description?: string }; user: AuthUser; onMenu: () => void; collapsed: boolean; sections?: RailSection[] }) {
   return (
     <div className={`app-main site-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <div className="relative">
-        <Topbar onMenu={onMenu} meta={meta} user={user} />
+        <Topbar onMenu={onMenu} meta={meta} user={user} sections={sections} />
         <motion.div
           key={`progress-${location}`}
           className="route-progress"

@@ -183,7 +183,7 @@ export default function CeoDashboard({ name, profileId, isCeo = true }: { name: 
                   {waiting.slice(0, 6).map((r) => (
                     <li key={r.id} className="text-sm">
                       <Link href="/travel/approvals" className="block min-w-0 hover:underline">
-                        <div className="font-semibold truncate">{r.employee?.full_name ?? "Employee"} · {routeLabel(r.origin, r.destination)} <UrgentBadge r={r} /> <PolicyBadge r={r} /></div>
+                        <div className="flex items-center gap-2 min-w-0"><span className="font-semibold truncate">{r.employee?.full_name ?? "Employee"} · {routeLabel(r.origin, r.destination)}</span> <UrgentBadge r={r} /> <PolicyBadge r={r} /></div>
                         <div className="text-xs opacity-70 truncate">{formatDate(r.departure_date)}{r.project_name ? ` · ${r.project_name}` : ""} · {r.purpose}</div>
                       </Link>
                     </li>

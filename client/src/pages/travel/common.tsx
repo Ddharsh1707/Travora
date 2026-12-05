@@ -33,10 +33,10 @@ export function PeopleTabs({ current }: { current: "manage" | "spend" | "sites" 
 
 export function Stat({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="panel p-4 min-w-0">
+    <div className="panel p-4 min-w-0 stat-tile">
       <span className="card-kicker">{label}</span>
       <div className="text-xl font-bold mt-1 truncate" title={value}>{value}</div>
-      {detail && <div className="text-xs opacity-70 mt-1 truncate">{detail}</div>}
+      {detail && <div className="text-xs opacity-70 mt-1 truncate stat-tile-note" title={detail}>{detail}</div>}
     </div>
   );
 }

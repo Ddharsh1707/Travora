@@ -67,6 +67,7 @@ function SideMenu({ sections, path, userName, userCode, roleLabel, onLogout, log
   return (
     <aside className="side-nav" aria-label="Main menu">
       <div className="side-nav-top">{logo}</div>
+      <div className="side-nav-portal"><span className="side-nav-portal-dot" aria-hidden="true" />{roleLabel} portal</div>
       <nav className="side-nav-items"><MenuSections sections={sections} path={path} /></nav>
       <div className="side-nav-foot">
         <span className="side-nav-avatar" aria-hidden="true">{initialsOf(userName)}</span>
@@ -88,6 +89,7 @@ function DrawerMenu({ sections, path, userName, userCode, roleLabel, onLogout, l
         {logo}
         <button type="button" className="side-nav-close" aria-label="Close navigation" onClick={onClose}><X size={18} /></button>
       </div>
+      <div className="side-nav-portal"><span className="side-nav-portal-dot" aria-hidden="true" />{roleLabel} portal</div>
       <nav className="side-nav-items"><MenuSections sections={sections} path={path} onNavigate={onClose} /></nav>
       <div className="side-nav-foot">
         <span className="side-nav-avatar" aria-hidden="true">{initialsOf(userName)}</span>
