@@ -765,14 +765,9 @@ table thead th {
 .lp-flow { stroke-dasharray: 5 12; animation: tx-flow 1.6s linear infinite; }
 .lp-flow-slow { stroke-dasharray: 2 10; animation: tx-flow 3.2s linear infinite; }
 .lp-marquee { animation: tx-marquee 42s linear infinite; }
-.lp-gradient-text {
-  background: linear-gradient(90deg, var(--amber), #F6BC55 45%, #5CCFC6);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
+.lp-gradient-text { color: var(--amber); }
 .lp-card { transition: transform 0.5s var(--ease), border-color 0.3s var(--ease), box-shadow 0.5s var(--ease); }
-.lp-card:hover { transform: translateY(-4px); border-color: rgba(242, 169, 59, 0.5); box-shadow: 0 30px 60px -30px rgba(15, 26, 34, 0.35); }
+.lp-card:hover { border-color: rgba(242, 169, 59, 0.5); }
 .lp-card .lp-card-line { transform: scaleX(0); transform-origin: left; transition: transform 0.6s var(--ease); }
 .lp-card:hover .lp-card-line { transform: scaleX(1); }
 .lp-btn { position: relative; overflow: hidden; isolation: isolate; }

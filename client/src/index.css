@@ -325,7 +325,7 @@ h1 { font-family: var(--font-heading, "Inter", "Plus Jakarta Sans", sans-serif);
 .auth-story { max-width: 560px; }
 .auth-kicker { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--auth-teal); background: color-mix(in srgb, var(--auth-teal-2) 12%, transparent); border: 1px solid color-mix(in srgb, var(--auth-teal-2) 30%, transparent); }
 .auth-page .auth-story h1 { margin-top: 20px; font-size: clamp(38px, 5.4vw, 66px) !important; line-height: 1.02 !important; font-weight: 800; letter-spacing: -.035em; color: var(--auth-ink); }
-.auth-gradient-text { background: linear-gradient(100deg, #E8961C 0%, #F2A93B 35%, #38BDF8 70%, #F2A93B 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: auth-shine 7s ease-in-out infinite; }
+.auth-gradient-text { color: var(--amber); }
 @keyframes auth-shine { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 .auth-page .auth-story p { margin-top: 18px; max-width: 470px; font-size: 15.5px; line-height: 1.7; color: var(--auth-soft); }
 .auth-trust { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; padding: 0; list-style: none; }
