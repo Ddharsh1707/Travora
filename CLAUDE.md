@@ -72,6 +72,20 @@ work in dark mode automatically. Dark mode is the `.dark` class on `<html>`,
 toggled in-app (`contexts/ThemeContext.tsx`). In Tailwind, use `dark:` utilities,
 which follow that class.
 
+**Portal colours.** Each portal has its own colour, set on `<html data-portal="employee|site|desk|director">`
+by `AppShell` in `App.tsx` (so pop-ups get it too): Employee blue, Site manager green,
+Travel Desk violet, Director amber. Use `var(--portal)`, `var(--portal-hover)`,
+`var(--portal-ink)` (portal-coloured text), `var(--portal-soft)` and `var(--portal-on)`
+(text on a portal-coloured fill) for "you are here", accents and focus. In a portal,
+`--action` (primary buttons) follows the portal colour. Status colours (green, amber,
+red, teal) stay the same in every portal. All have dark-mode values (design.css section 19).
+
+**Shared pieces added with the portal colours:** `pages/travel/ApprovalTracker.tsx`
+(request progress, from `lib/approvalSteps.ts`; already inside `RequestDecision`) and
+`components/QuickSearch.tsx` ("Go to a page", Ctrl/⌘ K, lists only the person's own menu).
+For text that can be long, keep `min-w-0` on flex/grid children and put status labels
+outside a `truncate` element so they never get cut off.
+
 Navigation: `components/NavRail.tsx` draws the sidebar (wide screens, 1024px and
 up) and the same list as a drawer on phones and tablets, from `travelRail()` in
 `pages/travel/routes.tsx`. A new page appears in the menu by adding it there.

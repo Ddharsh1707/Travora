@@ -2,6 +2,7 @@ import { CheckCircle2, Clock3, Plane, Send, XCircle } from "lucide-react";
 import { TIME_LABEL, decidedByLabel, type TravelRequest } from "../../lib/data/travel";
 import { formatDate, formatMoney, labelFor } from "./common";
 import { UrgentApprovals } from "./UrgentParts";
+import { ApprovalTracker } from "./ApprovalTracker";
 
 const TONE: Record<string, string> = {
   pending: "pending-approval",
@@ -42,7 +43,17 @@ function when(iso: string | null | undefined): string {
 }
 
 /** What the Director or Travel Desk decided, in words the employee can read. */
+/** The request's progress tracker, then what was decided and by whom. */
 export function RequestDecision({ r, forEmployee = true }: { r: TravelRequest; forEmployee?: boolean }) {
+  return (
+    <div className="grid gap-2 min-w-0">
+      <ApprovalTracker r={r} />
+      <DecisionText r={r} forEmployee={forEmployee} />
+    </div>
+  );
+}
+
+function DecisionText({ r, forEmployee = true }: { r: TravelRequest; forEmployee?: boolean }) {
   // Urgent trips: show both approvals (20261204230000_urgent_trip_approvals.sql)
   if (r.status === "pending" && r.is_urgent) return <UrgentApprovals r={r} forEmployee={forEmployee} />;
   if (r.status === "pending") {
